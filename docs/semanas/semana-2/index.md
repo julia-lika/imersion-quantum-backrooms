@@ -1,7 +1,7 @@
 ---
 title: Semana 2 · Parte quântica e ambientação
-sidebar_label: Semana 2
-sidebar_position: 2
+sidebar_label: Visão geral
+sidebar_position: 1
 ---
 
 # Semana 2 · Parte quântica e ambientação
@@ -9,6 +9,19 @@ sidebar_position: 2
 23 a 27 de novembro · em andamento
 
 Essa semana tem dois lados. Um é deixar o jogo com cara de Backrooms de verdade, e essa parte já andou bastante. O outro, mais importante, é fazer o quântico mudar o mapa, porque hoje ele só serve de semente.
+
+## Entregas da semana
+
+- [x] [Pitch de 5 minutos](#pitch-de-5-minutos)
+- [x] [Mapa de interação](./mapa-de-interacao)
+- [x] [Testes de interação: o lobby com todas as mecânicas](./testes-de-interacao)
+- [x] [Moodboard de inspirações](./moodboard)
+
+### Pitch de 5 minutos
+
+Apresentação de 5 minutos sobre o Quantum Backrooms VR, feita para a entrega desta semana.
+
+- [Pitch no Google Slides](https://docs.google.com/presentation/d/18bLApyjQrc8DU1m-LaaxfJ0CfzyT5I31TgIVzRJhBMg/edit?usp=sharing)
 
 ## Ambientação e lobby
 
