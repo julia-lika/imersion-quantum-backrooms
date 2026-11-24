@@ -13,16 +13,14 @@ Nessa semana eu apresentei a proposta do jogo e fiz a ficha de projeto da primei
 - [Apresentação no Google Slides](https://docs.google.com/presentation/d/1Im7ufRh7pAhA9CcoM7SJeMUmHY-3ybRiG0mIQdZ_jGw/edit?slide=id.p21#slide=id.p21)
 - [Ficha de projeto](./ficha-de-projeto)
 
-## O que eu fiz
+## O que foi entregue
 
-- [x] Apresentação da proposta
-- [x] Ficha de projeto
-- [x] Primeira versão jogável: medir, achar a escada e descer
-- [x] Testar no Meta Quest
-- [x] Trocar o circuito quântico por um que não seja uniforme
-- [x] Gerar o banco de medições no simulador
-- [ ] Mandar os jobs para a IBM (passou para a Semana 2)
-- [ ] Resolver a licença das placas Ottoman (passou para a Semana 2)
+- Apresentação da proposta
+- Ficha de projeto
+- Primeira versão jogável: medir, achar a escada e descer
+- Teste no Meta Quest
+- Circuito quântico trocado por um que não é uniforme
+- Banco de medições gerado no simulador
 
 ## Sobre a apresentação
 
