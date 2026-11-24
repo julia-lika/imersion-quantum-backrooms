@@ -6,3 +6,7 @@ hardware:
   label: Hardware
 vr:
   label: VR
+quantico:
+  label: Quântico
+multiplayer:
+  label: Multiplayer
