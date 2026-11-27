@@ -37,4 +37,4 @@ Essa semana tem dois lados. Um é deixar o jogo com cara de Backrooms de verdade
 ## Pendências
 
 - [ ] Licença das placas Ottoman
-- [ ] Devlog da semana
+- [x] Devlog da semana
