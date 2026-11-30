@@ -90,3 +90,24 @@ cutting the file from 4.9 MB to 1.9 MB.
 
 Attribution: OHR3D (https://sketchfab.com/ohrtg)
 Source: https://sketchfab.com/3d-models/dead-hazmat-female-2e879c914d6b4e15a05f8496977854fd
+
+## Backrooms Level 37 Poolrooms
+
+The Poolrooms map (second solo map) uses Cenji's free "Backrooms Level 37
+Poolrooms" pack. Only the pieces the game uses were imported, not the whole
+pack (the license does not allow redistributing it as an asset pack):
+
+| File | Source |
+| --- | --- |
+| `textures/poolrooms/tile-color.png` | `Cenji_Tile_BaseColor`, extracted from the GLBs |
+| `textures/poolrooms/tile-normal.png` | `Cenji_Tile_Normal`, extracted from the GLBs |
+| `models/poolrooms/PRP_02_FloorDrain.glb` | unchanged |
+| `models/poolrooms/PRP_03_WallVent.glb` | unchanged |
+| `models/poolrooms/PRP_06_WallLight.glb` | unchanged |
+| `models/poolrooms/PRP_08_TiledBench.glb` | unchanged |
+
+The water is drawn by the game (`quantum-map.js`), not taken from the pack.
+The original license is kept in `models/poolrooms/LICENSE.txt`: personal and
+commercial use allowed, attribution appreciated.
+
+Created by Cenji.

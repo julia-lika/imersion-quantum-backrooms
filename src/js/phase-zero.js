@@ -7,7 +7,7 @@ import {
   markStairsReached,
   recordMeasurement,
   saveGameState,
-} from './game-state.js?v=20261127-campaign1';
+} from './game-state.js?v=20261130-pool1';
 import {
   advanceQuantumStream,
   collapseQuantumState,
@@ -29,11 +29,21 @@ import {
   isFinalFloor,
   isHardFloor,
 } from './campaign.js?v=20261127-2';
+import { mapTheme, normalizeMapId, themeForFloor } from './map-themes.js?v=20261130-pool1';
 
 const initialBits = '010110101100';
 const GEAR_STORAGE_KEY = 'quantum-backrooms-gear-v1';
 // Missão lida no computador do lobby (a porta do lobby só abre depois disso).
 const MISSION_STORAGE_KEY = 'quantum-backrooms-mission-v1';
+// Mapa escolhido na tela inicial para o próximo jogo novo do modo solo.
+const MAP_STORAGE_KEY = 'quantum-backrooms-map-v1';
+let selectedMap = (() => {
+  try {
+    return normalizeMapId(localStorage.getItem(MAP_STORAGE_KEY));
+  } catch {
+    return normalizeMapId(null);
+  }
+})();
 const GEAR_LABELS = { qlink: 'Q-LINK (relógio)', visor: 'VISOR ZETA (óculos)', qps: 'QPS (chip)' };
 // Raio de medição contínua do QPS, em células (~4,2 m). Sem QPS, só o que o
 // jogador vê de perto define a porta.
@@ -75,7 +85,6 @@ let coopBlocks = 0;
 const SURVIVAL_TICK_MS = 100;
 // Névoa escura de base (o index.html define a cor); sobe com a loucura.
 const FOG_BASE_DENSITY = 0.085;
-const FOG_BASE_COLOR = '#0a0805';
 const FOG_ENRAGED_COLOR = '#2a0204';
 
 // Estado compartilhado com os componentes A-Frame (fantasma, paredes superpostas).
@@ -99,6 +108,8 @@ window.quantumPlayer = {
     }
   })(),
   qpsRadius: QPS_RADIUS_CELLS,
+  // Visual do andar atual (map-theme): o lobby e o duo são sempre Backrooms.
+  mapTheme: 'backrooms',
   visor: false,
   eyesCovered: false,
   ghost: { distance: Infinity, inView: false, hunting: false },
@@ -247,7 +258,7 @@ function objectiveText() {
     return 'OUÇA O OPERADOR: ELE VÊ A PORTA E A IA';
   }
   if (game.current.floor === LOBBY_FLOOR) {
-    return missingGear().length ? 'PEGUE O EQUIPAMENTO NAS 3 ESTAÇÕES' : 'TUTORIAL: A PORTA LEVA AO ANDAR 01';
+    return missingGear().length ? 'PEGUE O EQUIPAMENTO NAS 3 ESTAÇÕES' : `TUTORIAL: A PORTA LEVA AO ANDAR 01 ${selectedMapText()}`;
   }
   if (game.current.floor === CAMPAIGN.agentFloor && !game.current.agentFound) {
     return 'ACHE A AGENTE DESAPARECIDA: A PORTA SÓ ABRE DEPOIS';
@@ -286,6 +297,11 @@ function syncCampaign() {
   document.body.classList.toggle('enraged', pace.enraged);
   // A porta do último andar vira a SAÍDA (placa e luz branca, quantum-map.js).
   window.quantumPlayer.finalExit = solo && isFinalFloor(floor);
+}
+
+// "DAS BACKROOMS" / "DAS POOLROOMS": para onde a porta do lobby leva.
+function selectedMapText() {
+  return `DAS ${mapLabel()}`;
 }
 
 function floorLabel(floor = game.current.floor) {
@@ -427,15 +443,28 @@ function syncAtmosphere() {
   const contact = window.quantumPlayer?.effects?.contact ?? 0;
   const fog = { density: FOG_BASE_DENSITY + madness * 0.08 + contact * 0.12 };
   // Entidade furiosa: a névoa fica cor de sangue (no desktop e no VR).
-  fog.color = isEnraged() ? FOG_ENRAGED_COLOR : FOG_BASE_COLOR;
+  fog.color = isEnraged() ? FOG_ENRAGED_COLOR : mapTheme(currentTheme()).fogColor;
   elements['backrooms-scene'].setAttribute('fog', fog);
+}
+
+// Backrooms ou Poolrooms: só o modo solo fora do lobby usa o mapa escolhido.
+function currentTheme() {
+  return themeForFloor({ map: game.current.map, floor: game.current.floor, solo: soloCampaign() });
+}
+
+function mapLabel(map = game.current.map) {
+  return mapTheme(map).label;
 }
 
 function syncMap() {
   window.quantumPlayer.floor = game.current.floor;
   syncCampaign();
   const floor = game.current.floors[game.current.floor];
+  const theme = currentTheme();
+  // Antes do quantum-map: os objetos espalhados conferem o mapa ao redesenhar.
+  elements['backrooms-scene'].setAttribute('map-theme', 'name', theme);
   elements['quantum-map'].setAttribute('quantum-map', {
+    theme,
     bitstring: game.current.currentBitstring,
     stairsVisible: Boolean(floor?.stairs?.visible),
     door: floor?.stairs ? doorCandidates().findIndex((door) => door.x === floor.stairs.x && door.z === floor.stairs.z) : -1,
@@ -536,7 +565,7 @@ function renderTelemetry() {
   const lobby = game.current.floor === LOBBY_FLOOR;
   elements['hud-floor'].textContent = lobby
     ? 'QUANTUM BACKROOMS // LOBBY'
-    : `QUANTUM BACKROOMS // ANDAR ${String(game.current.floor).padStart(2, '0')}${soloCampaign() && isFinalFloor(game.current.floor) ? ' // ÚLTIMO — A SAÍDA' : ''}`;
+    : `QUANTUM BACKROOMS // ${currentTheme() === 'poolrooms' ? 'POOLROOMS // ' : ''}ANDAR ${String(game.current.floor).padStart(2, '0')}${soloCampaign() && isFinalFloor(game.current.floor) ? ' // ÚLTIMO — A SAÍDA' : ''}`;
   elements['hud-bits'].textContent = formatBits(game.current.currentBitstring);
   elements['hud-origin'].textContent = floorOrigin();
   drawCircuit();
@@ -723,8 +752,8 @@ function loseSanity() {
   window.setTimeout(() => {
     const nextBits = window.drawFloorBitstring?.(restartFloor) || initialBits;
     game.current = hard
-      ? markAgentFound(createGameState(nextBits, restartFloor))
-      : createGameState(nextBits);
+      ? markAgentFound(createGameState(nextBits, restartFloor, game.current.map))
+      : createGameState(nextBits, 1, game.current.map);
     state.current = createPhaseState(nextBits);
     setVisor(createSurvivalState());
     resetPlayerPosition();
@@ -827,6 +856,11 @@ function bindGameEvents() {
       resetPlayerPosition();
       persistProgress();
     }
+    // Jogo novo: usa o mapa escolhido na tela inicial (o lobby é o mesmo).
+    if (mode !== 'continue') {
+      game.current = { ...game.current, map: selectedMap };
+      persistProgress();
+    }
     // Jogo novo: os equipamentos voltam para as mesas do lobby.
     if (mode !== 'continue') setMissionRead(false);
     if (mode !== 'continue' && Object.values(window.quantumPlayer.gear).some(Boolean)) {
@@ -854,10 +888,29 @@ function bindGameEvents() {
     if (!continueButton) return;
     continueButton.hidden = floor == null;
     if (floor == null) return;
+    const where = game.current.map === 'poolrooms' ? ' (POOLROOMS)' : '';
     continueButton.textContent = floor === LOBBY_FLOOR
-      ? 'CONTINUAR — LOBBY'
-      : `CONTINUAR — ANDAR ${String(floor).padStart(2, '0')}`;
+      ? `CONTINUAR — LOBBY${where}`
+      : `CONTINUAR — ANDAR ${String(floor).padStart(2, '0')}${where}`;
   }
+
+  // Escolha do mapa do modo solo (vale para o próximo ENTRAR NO LOBBY).
+  const mapButtons = [...document.querySelectorAll('#map-select [data-map]')];
+  function showMapChoice() {
+    mapButtons.forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.map === selectedMap));
+    });
+  }
+  mapButtons.forEach((button) => button.addEventListener('click', () => {
+    selectedMap = normalizeMapId(button.dataset.map);
+    try {
+      localStorage.setItem(MAP_STORAGE_KEY, selectedMap);
+    } catch {
+      // Sem storage a escolha vale só nesta sessão.
+    }
+    showMapChoice();
+  }));
+  showMapChoice();
 
   // Esc: salva e volta ao menu inicial. CONTINUAR retoma de onde parou;
   // ENTRAR NO LOBBY começa um jogo novo.
@@ -895,7 +948,7 @@ function bindGameEvents() {
       qps: 'QPS HABILITADO — mede tudo num raio de ~4 m e desenha o mapa (pulso direito ao rosto ou M)',
     }[gear];
     const missing = lobbyMissing();
-    setHint(missing.length ? `${next}. Falta: ${missing.join(', ')}` : `${next}. Tudo pronto: a porta amarela leva ao ANDAR 01`);
+    setHint(missing.length ? `${next}. Falta: ${missing.join(', ')}` : `${next}. Tudo pronto: a porta amarela leva ao ANDAR 01 ${selectedMapText()}`);
     renderTelemetry();
   });
   scene.addEventListener('visor-toggle-request', toggleVisor);
@@ -903,7 +956,7 @@ function bindGameEvents() {
     if (window.quantumPlayer.missionRead) return;
     setMissionRead(true);
     const missing = lobbyMissing();
-    setHint(missing.length ? `MISSÃO LIDA — falta: ${missing.join(', ')}` : 'MISSÃO LIDA — tudo pronto: a porta amarela leva ao ANDAR 01');
+    setHint(missing.length ? `MISSÃO LIDA — falta: ${missing.join(', ')}` : `MISSÃO LIDA — tudo pronto: a porta amarela leva ao ANDAR 01 ${selectedMapText()}`);
   });
   elements['desktop-hint'].addEventListener('hint-expired', () => {
     if (started && game.current.floor === LOBBY_FLOOR) setHint(lobbyHint(), true);

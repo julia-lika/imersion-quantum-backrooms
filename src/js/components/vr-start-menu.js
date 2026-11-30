@@ -1,6 +1,7 @@
 // Menu inicial dentro do VR. A tela inicial em HTML some no headset, então este
-// painel 3D a espelha enquanto ela estiver aberta: ENTRAR NO LOBBY, CONTINUAR e
-// MODO COOPERATIVO (com teclado de letras para o código da sala).
+// painel 3D a espelha enquanto ela estiver aberta: escolha do mapa do solo
+// (Backrooms ou Poolrooms), ENTRAR NO LOBBY, CONTINUAR e MODO COOPERATIVO (com
+// teclado de letras para o código da sala).
 //
 // Cada botão só clica no botão HTML correspondente, então a lógica do jogo é a
 // mesma do desktop. Para escolher: aponte (raio do controle ou da mão) e aperte
@@ -152,6 +153,13 @@ AFRAME.registerComponent('vr-start-menu', {
     const coop = window.quantumCoop;
 
     if (this.page === 'main') {
+      // Mapa do modo solo: dois botões lado a lado; o escolhido fica aceso.
+      document.querySelectorAll('#map-select [data-map]').forEach((mapButton, index) => {
+        const label = `${mapButton.dataset.map === 'poolrooms' ? 'POOLROOMS' : 'BACKROOMS'}`;
+        add(`map-${mapButton.dataset.map}`, label, 178 + index * 358, 178, 342, 68, () => mapButton.click(), {
+          primary: mapButton.getAttribute('aria-pressed') === 'true', small: true,
+        });
+      });
       let y = 270;
       add('start', startButton?.textContent || 'ENTRAR NO LOBBY', 178, y, 700, 104, () => startButton?.click(), { primary: true });
       y += 128;
@@ -228,7 +236,7 @@ AFRAME.registerComponent('vr-start-menu', {
     ctx.shadowBlur = 0;
     ctx.fillStyle = GREEN_DIM;
     ctx.font = `24px ${MONO}`;
-    ctx.fillText(this.page === 'main' ? 'UM EXPERIMENTO DE INCERTEZA ESPACIAL' : 'MODO COOPERATIVO — EXPLORADOR', W / 2, 146);
+    ctx.fillText(this.page === 'main' ? 'MAPA DO MODO SOLO:' : 'MODO COOPERATIVO — EXPLORADOR', W / 2, 146);
 
     if (this.page === 'coop') {
       ctx.font = `20px ${MONO}`;
@@ -257,7 +265,7 @@ AFRAME.registerComponent('vr-start-menu', {
       ctx.strokeStyle = button.disabled ? GREEN_FAINT : (hovered ? GREEN : GREEN_DIM);
       ctx.stroke();
       ctx.fillStyle = button.disabled ? GREEN_DIM : GREEN;
-      ctx.font = `bold ${button.key ? 38 : 32}px ${MONO}`;
+      ctx.font = `bold ${button.key ? 38 : (button.small ? 28 : 32)}px ${MONO}`;
       ctx.fillText(button.label, button.x + button.w / 2, button.y + button.h / 2 + 2);
     });
 
@@ -369,7 +377,7 @@ AFRAME.registerComponent('vr-start-menu', {
     });
 
     const signature = [
-      this.page, this.hover.left?.id, this.hover.right?.id, this.buttons.map((b) => `${b.label}${b.disabled ? '!' : ''}`).join('|'),
+      this.page, this.hover.left?.id, this.hover.right?.id, this.buttons.map((b) => `${b.label}${b.disabled ? '!' : ''}${b.primary ? '*' : ''}`).join('|'),
       $('coop-code')?.value, $('coop-status')?.textContent, $('coop-voice')?.textContent,
     ].join('#');
     if (signature !== this.signature || time - this.lastDraw > 1000) {

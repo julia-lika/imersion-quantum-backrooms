@@ -28,6 +28,21 @@ Abra `https://localhost:8443`. Na primeira execução, aceite o certificado loca
 
 O conteúdo de desenvolvimento fica em `src/`. Como essa pasta é montada no contêiner, alterações em `src/index.html` aparecem após recarregar o navegador sem refazer a imagem.
 
+## Mapas do modo solo
+
+Na tela inicial (e no menu dentro do VR) dá para escolher o mapa do modo solo
+antes de ENTRAR NO LOBBY:
+
+- **Backrooms (Nível 0)**: o mapa de sempre, carpete e papel de parede amarelo.
+- **Poolrooms (Nível 37)**: azulejo branco, luz fria, névoa verde-água e água
+  rasa nas salas abertas (qubit = 1), com arandelas, grades de ventilação,
+  bancos de azulejo e ralos.
+
+O labirinto, a porta em superposição, a entidade e a campanha são os mesmos nos
+dois mapas: só o visual muda. O lobby de treinamento continua igual, e a porta
+dele leva ao andar 1 do mapa escolhido. A escolha fica salva no save, então
+CONTINUAR volta no mesmo mapa. O modo cooperativo usa sempre as Backrooms.
+
 ## Modo cooperativo (2 jogadores)
 
 Um jogador é o **operador** (desktop ou VR): em MODO COOPERATIVO na tela inicial,

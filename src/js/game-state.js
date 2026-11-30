@@ -1,3 +1,5 @@
+import { DEFAULT_MAP, normalizeMapId } from './map-themes.js?v=20261130-pool1';
+
 // v2: o jogo novo começa no lobby (andar 0); saves antigos são descartados.
 const SAVE_VERSION = 2;
 const DEFAULT_BITSTRING = '010110101100';
@@ -19,12 +21,14 @@ function normalizeStairs(stairs, visible = false) {
 
 export const LOBBY_FLOOR = 0;
 
-export function createGameState(bitstring = DEFAULT_BITSTRING, floor = 1) {
+export function createGameState(bitstring = DEFAULT_BITSTRING, floor = 1, map = DEFAULT_MAP) {
   const normalized = normalizeBitstring(bitstring);
 
   return {
     version: SAVE_VERSION,
     floor,
+    // Mapa escolhido no modo solo (js/map-themes.js): backrooms ou poolrooms.
+    map: normalizeMapId(map),
     sanity: 100,
     qps: null,
     measured: false,
@@ -121,6 +125,8 @@ export function restoreGameState(serialized) {
   return {
     ...state,
     ...parsed,
+    // Saves de antes da escolha de mapa continuam nas Backrooms.
+    map: normalizeMapId(parsed.map),
     currentBitstring: normalizeBitstring(parsed.currentBitstring),
   };
 }

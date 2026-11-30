@@ -1,4 +1,5 @@
-import { buildLightPanels, buildWallGeometry } from './level-geometry.js';
+import { buildFloorQuads, buildLightPanels, buildWallGeometry } from './level-geometry.js?v=20261130-pool1';
+import { mapTheme, waterCells } from '../map-themes.js?v=20261130-pool1';
 import { buildLobby } from './lobby/lobby-builder.js?v=20261127-1';
 
 const LOBBY_RESPAWN_MS = 10000;
@@ -10,10 +11,13 @@ AFRAME.registerComponent('quantum-map', {
     // Posição medida da porta (índice em doorCandidates); -1 = ainda indefinida.
     door: { type: 'number', default: -1 },
     floor: { type: 'number', default: 1 },
+    // Visual do andar (js/map-themes.js): backrooms ou poolrooms. O labirinto é o mesmo.
+    theme: { type: 'string', default: 'backrooms' },
   },
 
   init() {
-    this.materials = this.createMaterials();
+    this.theme = mapTheme(this.data.theme);
+    this.materials = this.createMaterials(this.theme);
     this.consumed = new Set();
     this.respawnTimers = new Map();
     this.onItemConsumed = ({ detail }) => {
@@ -29,10 +33,7 @@ AFRAME.registerComponent('quantum-map', {
 
   remove() {
     this.clearStaticMeshes();
-    Object.values(this.materials).forEach((material) => {
-      material.map?.dispose();
-      material.dispose();
-    });
+    this.disposeMaterials();
     window.removeEventListener('quantum-generator-ready', this.onGeneratorReady);
     this.el.sceneEl.removeEventListener('qps-collected', this.onItemConsumed);
     this.el.sceneEl.removeEventListener('almond-water-drunk', this.onItemConsumed);
@@ -57,13 +58,29 @@ AFRAME.registerComponent('quantum-map', {
     }, LOBBY_RESPAWN_MS));
   },
 
+  disposeMaterials() {
+    Object.values(this.materials || {}).forEach((material) => {
+      material.map?.dispose();
+      material.normalMap?.dispose();
+      material.dispose();
+    });
+  },
+
   update(oldData) {
     if (oldData.floor !== undefined && oldData.floor !== this.data.floor) {
       this.consumed.clear();
       this.clearRespawnTimers();
     }
 
-    const sameMap = oldData.floor === this.data.floor && oldData.bitstring === this.data.bitstring;
+    const themeChanged = oldData.theme !== undefined && oldData.theme !== this.data.theme;
+    if (themeChanged) {
+      this.clearStaticMeshes();
+      this.disposeMaterials();
+      this.theme = mapTheme(this.data.theme);
+      this.materials = this.createMaterials(this.theme);
+    }
+
+    const sameMap = !themeChanged && oldData.floor === this.data.floor && oldData.bitstring === this.data.bitstring;
     const doorChanged = oldData.stairsVisible !== this.data.stairsVisible || oldData.door !== this.data.door;
     if (sameMap && doorChanged && this.mapInfo) {
       // Medir com o QPS colapsa a porta numa das posições possíveis: o
@@ -125,6 +142,14 @@ AFRAME.registerComponent('quantum-map', {
     this.addStaticMesh('light-panels', panels, this.materials.lightPanel);
     window.quantumLightFixtures = fixtures;
 
+    // Poolrooms: água rasa nas salas abertas (só visual; dá para andar dentro).
+    if (!lobby && this.theme.water) {
+      const water = buildFloorQuads(waterCells(map.maze, map.regions), { origin, cellSize, y: 0.07 });
+      this.addStaticMesh('water', water, this.materials.water);
+      const mesh = this.el.getObject3D('water');
+      if (mesh) mesh.renderOrder = 2;
+    }
+
     // Paredes em superposição continuam separadas porque mudam de material.
     superposed.forEach((wall) => this.addSuperposedWall(wall));
 
@@ -164,7 +189,7 @@ AFRAME.registerComponent('quantum-map', {
       origin: info.origin,
       cellSize: info.cellSize,
       height: info.height,
-      tile: 0.8,
+      tile: this.theme.wallTile,
       isStatic: (x, z) => !world.superposed.has(`${x},${z}`),
       doorway: this.data.stairsVisible || info.lobby ? info.stairs : null,
     });
@@ -231,7 +256,7 @@ AFRAME.registerComponent('quantum-map', {
     wall.setAttribute('height', height);
     wall.setAttribute('depth', cellSize + 0.01);
     wall.setAttribute('position', `${origin + x * cellSize} ${height / 2} ${origin + z * cellSize}`);
-    wall.setAttribute('backrooms-wall', 'repeat: 1 1; offset: 0 0; textureScale: 0.8');
+    wall.setAttribute('backrooms-wall', `texture: ${this.theme.superposedTexture}; repeat: 1 1; offset: 0 0; textureScale: ${this.theme.wallTile}`);
     this.el.appendChild(wall);
     this.superposedEls.set(`${x},${z}`, wall);
     window.quantumWorld?.superposed.set(`${x},${z}`, offset);
@@ -468,31 +493,81 @@ AFRAME.registerComponent('quantum-map', {
     this.el.appendChild(stairs);
   },
 
-  createMaterials() {
+  createMaterials(theme = mapTheme('backrooms')) {
     const loader = new THREE.TextureLoader();
-    const texture = (selector, fallback) => {
-      const src = document.querySelector(selector)?.getAttribute('src') || fallback;
+    const texture = (src, color = true) => {
       const map = loader.load(src);
       map.wrapS = THREE.RepeatWrapping;
       map.wrapT = THREE.RepeatWrapping;
       map.anisotropy = 4;
-      if ('colorSpace' in map) map.colorSpace = THREE.SRGBColorSpace;
+      if (color && 'colorSpace' in map) map.colorSpace = THREE.SRGBColorSpace;
       return map;
     };
+    const pool = theme.id === 'poolrooms';
 
-    return {
+    const materials = {
       wall: new THREE.MeshStandardMaterial({
-        map: texture('#wall-texture', 'assets/textures/level0/wallpaper-color.jpg'),
-        roughness: 0.95,
+        map: texture(theme.wallTexture),
+        normalMap: pool ? texture('assets/textures/poolrooms/tile-normal.png', false) : null,
+        // Azulejo brilha um pouco; o papel de parede é fosco.
+        roughness: pool ? 0.4 : 0.95,
         metalness: 0,
       }),
-      baseboard: new THREE.MeshStandardMaterial({ color: '#5e5030', roughness: 0.8, metalness: 0 }),
+      baseboard: new THREE.MeshStandardMaterial({ color: theme.baseboardColor, roughness: pool ? 0.5 : 0.8, metalness: 0 }),
       lightPanel: new THREE.MeshBasicMaterial({
-        map: texture('#light-panel-texture', 'assets/textures/level0/light-panel.jpg'),
+        map: theme.lightPanel.texture ? texture(theme.lightPanel.texture) : null,
         vertexColors: true,
-        color: '#d8c592',
+        color: theme.lightPanel.color,
       }),
     };
+    if (theme.water) materials.water = this.createWaterMaterial();
+    return materials;
+  },
+
+  // Água das Poolrooms: lâmina verde-azulada translúcida com reflexos de
+  // cáusticas desenhados num canvas, que deslizam devagar (tick).
+  createWaterMaterial() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#2f9fa6';
+    ctx.fillRect(0, 0, 256, 256);
+    const random = this.seededRandom('1011');
+    ctx.strokeStyle = 'rgba(210, 255, 250, 0.35)';
+    ctx.lineWidth = 2;
+    for (let index = 0; index < 60; index += 1) {
+      const x = random() * 256;
+      const y = random() * 256;
+      const r = 8 + random() * 22;
+      // Desenha nas 9 posições vizinhas para a textura repetir sem emenda.
+      for (let ox = -256; ox <= 256; ox += 256) {
+        for (let oy = -256; oy <= 256; oy += 256) {
+          ctx.beginPath();
+          ctx.ellipse(x + ox, y + oy, r, r * (0.4 + random() * 0.4), random() * Math.PI, 0, Math.PI * 1.4);
+          ctx.stroke();
+        }
+      }
+    }
+    const map = new THREE.CanvasTexture(canvas);
+    map.wrapS = THREE.RepeatWrapping;
+    map.wrapT = THREE.RepeatWrapping;
+    if ('colorSpace' in map) map.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshStandardMaterial({
+      map,
+      color: '#9fe3e0',
+      transparent: true,
+      opacity: 0.55,
+      roughness: 0.08,
+      metalness: 0.1,
+      depthWrite: false,
+    });
+  },
+
+  tick(time) {
+    const map = this.materials?.water?.map;
+    if (!map) return;
+    map.offset.set((time * 0.000012) % 1, (time * 0.000007) % 1);
   },
 
   addStaticMesh(name, buffers, material) {
