@@ -154,3 +154,32 @@ export function buildLightPanels(maze, {
 
   return { panels: buffers, fixtures };
 }
+
+// Quadrados horizontais virados para cima, um por célula (a água rasa das
+// Poolrooms). UV em coordenadas de mundo para a textura não ter emenda.
+export function buildFloorQuads(cells, {
+  origin,
+  cellSize,
+  y = 0,
+  uvScale = 0.5,
+}) {
+  const buffers = createBuffers();
+  const half = cellSize / 2;
+
+  cells.forEach(({ x, z }) => {
+    const cx = origin + x * cellSize;
+    const cz = origin + z * cellSize;
+    const base = buffers.positions.length / 3;
+    [[-1, 1], [1, 1], [1, -1], [-1, -1]].forEach(([sx, sz]) => {
+      const px = cx + sx * half;
+      const pz = cz + sz * half;
+      buffers.positions.push(px, y, pz);
+      buffers.normals.push(0, 1, 0);
+      buffers.uvs.push(px * uvScale, -pz * uvScale);
+    });
+    // Anti-horária vista de cima (normal para +Y).
+    buffers.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  });
+
+  return buffers;
+}

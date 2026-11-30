@@ -100,10 +100,57 @@
         letter-spacing: 0.14em;
       }
 
+      #continue-game[hidden] {
+        display: none;
+      }
+
       #continue-game:hover,
       #continue-game:focus-visible {
         border-color: #f4dda1;
         color: #f4dda1;
+      }
+
+      #map-select {
+        margin: 18px 0 0;
+        font-size: 0.62rem;
+        letter-spacing: 0.12em;
+        color: #9e8959;
+      }
+
+      #map-select .map-options {
+        display: flex;
+        gap: 8px;
+        margin-top: 8px;
+      }
+
+      #map-select button {
+        flex: 1;
+        padding: 9px 6px;
+        border: 1px solid #6f613f;
+        background: transparent;
+        color: #9e8959;
+        cursor: pointer;
+        font: inherit;
+        letter-spacing: 0.12em;
+        line-height: 1.5;
+      }
+
+      #map-select button small {
+        display: block;
+        font-size: 0.85em;
+        opacity: 0.75;
+      }
+
+      #map-select button[aria-pressed="true"] {
+        border-color: #f4dda1;
+        background: rgba(184, 149, 81, 0.18);
+        color: #f4dda1;
+      }
+
+      #map-select button[data-map="poolrooms"][aria-pressed="true"] {
+        border-color: #9fe3e0;
+        background: rgba(63, 184, 196, 0.16);
+        color: #d8fbf8;
       }
 
       #coop-open {
@@ -492,7 +539,7 @@
     <script type="module" src="js/map-generator.js?v=20261125-4"></script>
     <script type="module" src="js/quantum-bank.js?v=20261124-13"></script>
     <script type="module" src="js/components/backrooms-wall.js"></script>
-    <script type="module" src="js/phase-zero.js?v=20261127-ending1"></script>
+    <script type="module" src="js/phase-zero.js?v=20261130-pool1"></script>
     <script src="js/components/xr-hands.js?v=wrist5-20261126-1"></script>
     <script src="js/components/hand-gestures.js?v=20261125-1"></script>
     <script src="js/components/player-locomotion.js?v=20261127-1"></script>
@@ -500,7 +547,7 @@
     <script src="js/components/terminal-panel.js"></script>
     <script src="js/components/wrist-hud.js?v=wrist2-20261126-1"></script>
     <script src="js/components/qps-map.js?v=20261127-2"></script>
-    <script src="js/components/vr-start-menu.js?v=20261125-op1"></script>
+    <script src="js/components/vr-start-menu.js?v=20261130-pool1"></script>
     <script src="js/components/door-proximity.js"></script>
     <script src="js/components/lobby/lobby-furniture.js?v=20261124-4"></script>
     <script src="js/components/lobby/lobby-computer.js"></script>
@@ -516,10 +563,12 @@
     <script src="js/components/light-flicker.js"></script>
     <script src="js/components/fixture-lights.js?v=20261123-1"></script>
     <script src="js/components/floor-transition.js"></script>
-    <script type="module" src="js/components/quantum-map.js?v=20261127-ending1"></script>
+    <script type="module" src="js/components/map-theme.js?v=20261130-pool1"></script>
+    <script src="js/components/pool-props.js?v=20261130-pool1"></script>
+    <script type="module" src="js/components/quantum-map.js?v=20261130-pool1"></script>
     <script type="module" src="js/components/maze-decoherence.js?v=20261125-coop1"></script>
     <script src="js/qubit-board.js?v=20261124-1"></script>
-    <script src="js/components/scatter-props.js?v=20261124-1"></script>
+    <script src="js/components/scatter-props.js?v=20261130-pool1"></script>
   </head>
   <body>
     <section id="start-screen">
@@ -527,6 +576,13 @@
         <div class="start-mark">⬡</div>
         <h1>QUANTUM BACKROOMS</h1>
         <p>UM EXPERIMENTO DE INCERTEZA ESPACIAL</p>
+        <div id="map-select" role="group" aria-label="Mapa do modo solo">
+          MAPA DO MODO SOLO
+          <div class="map-options">
+            <button type="button" data-map="backrooms" aria-pressed="true">BACKROOMS<small>NÍVEL 0</small></button>
+            <button type="button" data-map="poolrooms" aria-pressed="false">POOLROOMS<small>NÍVEL 37</small></button>
+          </div>
+        </div>
         <button id="start-game" type="button">ENTRAR NO LOBBY</button>
         <button id="continue-game" type="button" hidden>CONTINUAR</button>
         <button id="coop-open" type="button">MODO COOPERATIVO (2 JOGADORES)</button>
@@ -587,6 +643,7 @@
         webxr="referenceSpaceType: local-floor; optionalFeatures: bounded-floor, hand-tracking"
       cursor="rayOrigin: mouse; fuse: false"
       raycaster="objects: .clickable; far: 6"
+      map-theme="name: backrooms"
     >
       <a-assets>
         <img id="wall-texture" src="assets/textures/level0/wallpaper-color.jpg" />
@@ -594,6 +651,13 @@
         <img id="floor-texture" src="assets/textures/level0/carpet-color.jpg" />
         <img id="floor-normal" src="assets/textures/level0/carpet-normal.jpg" />
         <img id="light-panel-texture" src="assets/textures/level0/light-panel.jpg" />
+        <!-- Poolrooms (Level 37, pacote da Cenji): azulejo e objetos do mapa 2 do solo. -->
+        <img id="pool-tile-texture" src="assets/textures/poolrooms/tile-color.png" />
+        <img id="pool-tile-normal" src="assets/textures/poolrooms/tile-normal.png" />
+        <a-asset-item id="pool-wall-light-model" src="assets/models/poolrooms/PRP_06_WallLight.glb"></a-asset-item>
+        <a-asset-item id="pool-wall-vent-model" src="assets/models/poolrooms/PRP_03_WallVent.glb"></a-asset-item>
+        <a-asset-item id="pool-bench-model" src="assets/models/poolrooms/PRP_08_TiledBench.glb"></a-asset-item>
+        <a-asset-item id="pool-drain-model" src="assets/models/poolrooms/PRP_02_FloorDrain.glb"></a-asset-item>
         <a-asset-item id="props-model" src="assets/models/backrooms-vol2.glb"></a-asset-item>
         <a-asset-item id="door-yellow-model" src="assets/models/door-yellow.glb"></a-asset-item>
         <a-asset-item id="bacteria-model" src="assets/models/bacteria-backrooms.glb"></a-asset-item>
@@ -640,8 +704,8 @@
       <a-entity id="dead-agent" dead-agent="player: #player-head"></a-entity>
 
       <!-- Level 0 sombrio: pouca luz ambiente, só poças de luz sob as fluorescentes. -->
-      <a-entity light="type: ambient; color: #c9b27a; intensity: 0.16"></a-entity>
-      <a-entity light="type: hemisphere; color: #e8d6a0; groundColor: #2a2210; intensity: 0.14"></a-entity>
+      <a-entity id="ambient-light" light="type: ambient; color: #c9b27a; intensity: 0.16"></a-entity>
+      <a-entity id="hemisphere-light" light="type: hemisphere; color: #e8d6a0; groundColor: #2a2210; intensity: 0.14"></a-entity>
       <a-entity fixture-lights="target: #player-head; count: 2; height: 2.6; intensity: 1.15; distance: 5.5; color: #ffe7a8"></a-entity>
 
       <!-- Fonte dos móveis do lobby: fica invisível, o lobby clona as peças. -->
@@ -653,7 +717,11 @@
         scatter-props="maxObjects: 22; seed: 17"
       ></a-entity>
 
+      <!-- Objetos das Poolrooms (só nos andares desse mapa). -->
+      <a-entity id="pool-props" pool-props></a-entity>
+
       <a-plane
+        id="backrooms-floor"
         position="0 0 0"
         rotation="-90 0 0"
         width="40"

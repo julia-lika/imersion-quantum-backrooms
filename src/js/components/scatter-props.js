@@ -165,8 +165,9 @@ AFRAME.registerComponent('scatter-props', {
     const physics = window.quantumPhysics;
     if (!root || !world || !physics) return;
 
-    // O lobby tem móveis próprios: nada do pack Vol. 2 nem manchas.
-    if (this.lobby) {
+    // O lobby tem móveis próprios: nada do pack Vol. 2 nem manchas. Nas
+    // Poolrooms quem espalha objetos é o pool-props.
+    if (this.lobby || window.quantumPlayer?.mapTheme === 'poolrooms') {
       root.children.forEach((object) => { object.visible = false; });
       this.pieces.forEach(({ el }) => { el.object3D.visible = false; });
       this.stains.forEach((mesh) => { mesh.visible = false; });
