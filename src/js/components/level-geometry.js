@@ -218,3 +218,48 @@ export function buildSlabs(cells, {
   });
   return buffers;
 }
+
+// Borda de piscina (Poolrooms): meio-fio baixo de azulejo em toda aresta entre
+// água e chão seco, para a piscina ler como um buraco fundo e não um tapete.
+// `swim` é o Set "x,z" das células de água (com pontes).
+export function buildPoolCoping(swim, {
+  origin,
+  cellSize,
+  width = 0.16,
+  height = 0.07,
+}) {
+  const boxes = [];
+  const half = cellSize / 2;
+  swim.forEach((key) => {
+    const [x, z] = key.split(',').map(Number);
+    DIRECTIONS.forEach(([dx, dz]) => {
+      if (swim.has(`${x + dx},${z + dz}`)) return;
+      const cx = origin + x * cellSize + dx * (half - width / 2);
+      const cz = origin + z * cellSize + dz * (half - width / 2);
+      // Caixa ao longo da aresta (comprimento = célula inteira).
+      const sx = dx ? width / 2 : half;
+      const sz = dz ? width / 2 : half;
+      boxes.push({ cx, cz, sx, sz });
+    });
+  });
+  const buffers = createBuffers();
+  const quad = (corners, normal) => {
+    const base = buffers.positions.length / 3;
+    corners.forEach(([px, py, pz, u, v]) => {
+      buffers.positions.push(px, py, pz);
+      buffers.normals.push(...normal);
+      buffers.uvs.push(u, v);
+    });
+    buffers.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  };
+  const top = height;
+  boxes.forEach(({ cx, cz, sx, sz }) => {
+    const [x0, x1, z0, z1] = [cx - sx, cx + sx, cz - sz, cz + sz];
+    quad([[x0, top, z1, x0, -z1], [x1, top, z1, x1, -z1], [x1, top, z0, x1, -z0], [x0, top, z0, x0, -z0]], [0, 1, 0]);
+    quad([[x0, 0, z1, x0, 0], [x1, 0, z1, x1, 0], [x1, top, z1, x1, top], [x0, top, z1, x0, top]], [0, 0, 1]);
+    quad([[x1, 0, z0, x1, 0], [x0, 0, z0, x0, 0], [x0, top, z0, x0, top], [x1, top, z0, x1, top]], [0, 0, -1]);
+    quad([[x1, 0, z1, z1, 0], [x1, 0, z0, z0, 0], [x1, top, z0, z0, top], [x1, top, z1, z1, top]], [1, 0, 0]);
+    quad([[x0, 0, z0, z0, 0], [x0, 0, z1, z1, 0], [x0, top, z1, z1, top], [x0, top, z0, z0, top]], [-1, 0, 0]);
+  });
+  return buffers;
+}

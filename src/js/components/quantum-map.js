@@ -1,5 +1,5 @@
-import { buildFloorQuads, buildLightPanels, buildSlabs, buildWallGeometry } from './level-geometry.js?v=20261201-giant1';
-import { mapTheme, planPools, waterShade } from '../map-themes.js?v=20261201-giant1';
+import { buildFloorQuads, buildLightPanels, buildPoolCoping, buildSlabs, buildWallGeometry } from './level-geometry.js?v=20261201-giant2';
+import { mapTheme, planPools, waterShade } from '../map-themes.js?v=20261201-giant2';
 import { buildLobby } from './lobby/lobby-builder.js?v=20261127-1';
 
 const LOBBY_RESPAWN_MS = 10000;
@@ -177,7 +177,7 @@ AFRAME.registerComponent('quantum-map', {
     const info = this.mapInfo;
     if (!world || !info || info.lobby || !this.theme.water) return;
     const name = 'water';
-    [name, 'bridges'].forEach((entry) => {
+    [name, 'bridges', 'coping'].forEach((entry) => {
       const old = this.el.getObject3D(entry);
       if (!old) return;
       old.geometry.dispose();
@@ -209,6 +209,8 @@ AFRAME.registerComponent('quantum-map', {
     const mesh = this.el.getObject3D(name);
     if (mesh) mesh.renderOrder = 2;
     this.addStaticMesh('bridges', buildSlabs(bridges, { origin: info.origin, cellSize: info.cellSize }), this.materials.wall);
+    const swim = new Set([...world.water, ...world.bridges]);
+    this.addStaticMesh('coping', buildPoolCoping(swim, { origin: info.origin, cellSize: info.cellSize }), this.materials.baseboard);
     this.el.sceneEl.emit('pool-water-updated', { cells, bridges });
   },
 
