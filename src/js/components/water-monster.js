@@ -34,17 +34,30 @@ AFRAME.registerComponent('water-monster', {
     this.model.setAttribute('gltf-model', '#water-monster-model');
     this.model.setAttribute('scale', `${this.data.scale} ${this.data.scale} ${this.data.scale}`);
     this.model.addEventListener('model-loaded', () => {
-      // O modelo veio sem normais: suaviza a malha e deixa a pele molhada.
+      // O modelo veio sem normais: suaviza a malha. A textura original é quase
+      // preta (média ~5%): clareia 4x e dá um brilho de pele molhada para o
+      // rosto e os ombros terem forma, em vez de virar uma mancha preta.
       this.model.object3D.traverse((object) => {
         if (!object.isMesh) return;
         object.geometry.computeVertexNormals();
         object.material.flatShading = false;
-        object.material.roughness = 0.32;
+        object.material.color.setRGB(4, 4.4, 4.4);
+        object.material.roughness = 0.28;
         object.material.metalness = 0.05;
+        if (object.material.emissive) {
+          object.material.emissive.set('#0b2a2c');
+          object.material.emissiveIntensity = 0.5;
+        }
         object.material.needsUpdate = true;
       });
     });
     this.el.appendChild(this.model);
+    // Luz fria presa ao monstro, na frente e acima do rosto: ele sempre fica
+    // iluminado de quem olha, mesmo longe das luminárias.
+    this.light = document.createElement('a-entity');
+    this.light.setAttribute('light', 'type: point; color: #bff6ff; intensity: 1.4; distance: 6; decay: 1.2');
+    this.light.setAttribute('position', `0 ${this.data.scale * 1.1} ${this.data.scale * 1.6}`);
+    this.el.appendChild(this.light);
     this.el.object3D.visible = false;
 
     this.onWater = ({ detail }) => {
@@ -189,9 +202,10 @@ AFRAME.registerComponent('water-monster', {
     this.dive += ((underBridge ? 1 : 0) - this.dive) * Math.min(1, dt * 3);
     const s = this.data.scale;
     const bob = Math.sin(time / 650) * 0.05;
-    // Linha d'água no modelo (y de -1 a 1): no pescoço vagando, no peito
-    // emergido, acima da cabeça debaixo de ponte. Água em y = 0,03.
-    const waterline = 0.05 - 0.65 * this.rise + 1.1 * this.dive;
+    // Linha d'água no modelo (y de -1 a 1): no peito vagando (cabeça e ombros
+    // para fora), quase na base do busto quando emerge perto do jogador, e
+    // acima da cabeça debaixo de ponte. Água em y = 0,03.
+    const waterline = -0.42 - 0.43 * this.rise + 1.7 * this.dive;
     position.y = 0.03 - waterline * s + bob;
     this.el.object3D.rotation.y = this.yaw;
 
