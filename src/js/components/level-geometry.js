@@ -186,3 +186,35 @@ export function buildFloorQuads(cells, {
 
   return buffers;
 }
+
+// Lajes baixas (pontes de azulejo sobre os canais das Poolrooms): tampo e 4
+// lados por célula, com UV em metros (1 repetição da textura por metro).
+export function buildSlabs(cells, {
+  origin,
+  cellSize,
+  size = 0.92,
+  top = 0.09,
+}) {
+  const buffers = createBuffers();
+  const half = (cellSize * size) / 2;
+  const quad = (corners, normal) => {
+    const base = buffers.positions.length / 3;
+    corners.forEach(([x, y, z, u, v]) => {
+      buffers.positions.push(x, y, z);
+      buffers.normals.push(...normal);
+      buffers.uvs.push(u, v);
+    });
+    buffers.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  };
+  cells.forEach(({ x, z }) => {
+    const cx = origin + x * cellSize;
+    const cz = origin + z * cellSize;
+    const [x0, x1, z0, z1] = [cx - half, cx + half, cz - half, cz + half];
+    quad([[x0, top, z1, x0, -z1], [x1, top, z1, x1, -z1], [x1, top, z0, x1, -z0], [x0, top, z0, x0, -z0]], [0, 1, 0]);
+    quad([[x0, 0, z1, x0, 0], [x1, 0, z1, x1, 0], [x1, top, z1, x1, top], [x0, top, z1, x0, top]], [0, 0, 1]);
+    quad([[x1, 0, z0, x1, 0], [x0, 0, z0, x0, 0], [x0, top, z0, x0, top], [x1, top, z0, x1, top]], [0, 0, -1]);
+    quad([[x1, 0, z1, z1, 0], [x1, 0, z0, z0, 0], [x1, top, z0, z0, top], [x1, top, z1, z1, top]], [1, 0, 0]);
+    quad([[x0, 0, z0, z0, 0], [x0, 0, z1, z1, 0], [x0, top, z1, z1, top], [x0, top, z0, z0, top]], [-1, 0, 0]);
+  });
+  return buffers;
+}

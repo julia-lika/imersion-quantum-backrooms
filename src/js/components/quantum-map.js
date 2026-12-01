@@ -1,5 +1,5 @@
-import { buildFloorQuads, buildLightPanels, buildWallGeometry } from './level-geometry.js?v=20261201-monster1';
-import { mapTheme, planPools, waterShade } from '../map-themes.js?v=20261201-monster1';
+import { buildFloorQuads, buildLightPanels, buildSlabs, buildWallGeometry } from './level-geometry.js?v=20261201-giant1';
+import { mapTheme, planPools, waterShade } from '../map-themes.js?v=20261201-giant1';
 import { buildLobby } from './lobby/lobby-builder.js?v=20261127-1';
 
 const LOBBY_RESPAWN_MS = 10000;
@@ -177,21 +177,26 @@ AFRAME.registerComponent('quantum-map', {
     const info = this.mapInfo;
     if (!world || !info || info.lobby || !this.theme.water) return;
     const name = 'water';
-    const old = this.el.getObject3D(name);
-    if (old) {
+    [name, 'bridges'].forEach((entry) => {
+      const old = this.el.getObject3D(entry);
+      if (!old) return;
       old.geometry.dispose();
-      this.el.removeObject3D(name);
-      this.staticMeshes = (this.staticMeshes || []).filter((entry) => entry !== name);
-    }
+      this.el.removeObject3D(entry);
+      this.staticMeshes = (this.staticMeshes || []).filter((other) => other !== entry);
+    });
     const head = document.getElementById('player-head')?.object3D.position;
     const playerCell = head && window.quantumPhysics?.worldToCell(world, head.x, head.z);
     world.water = planPools(world.maze, info.regions, {
       keepDry: [...keepDry, ...(info.doorCandidates || []), info.stairs, ...(this.itemCells || []), playerCell],
     });
-    const cells = [...world.water].map((cell) => {
+    // Pontes: o jogador anda por cima; para o monstro continuam sendo água.
+    world.bridges = world.water.bridges || new Set();
+    const toCell = (cell) => {
       const [x, z] = cell.split(',').map(Number);
       return { x, z };
-    });
+    };
+    const bridges = [...world.bridges].map(toCell);
+    const cells = [...world.water].map(toCell).concat(bridges);
     const shade = waterShade(cells, { falloff: 1.4 });
     const water = buildFloorQuads(cells, {
       origin: info.origin, cellSize: info.cellSize, y: 0.03,
@@ -203,7 +208,8 @@ AFRAME.registerComponent('quantum-map', {
     this.addStaticMesh(name, water, this.materials.water);
     const mesh = this.el.getObject3D(name);
     if (mesh) mesh.renderOrder = 2;
-    this.el.sceneEl.emit('pool-water-updated', { cells });
+    this.addStaticMesh('bridges', buildSlabs(bridges, { origin: info.origin, cellSize: info.cellSize }), this.materials.wall);
+    this.el.sceneEl.emit('pool-water-updated', { cells, bridges });
   },
 
   // Paredes fixas viram um único mesh (poucas draw calls no Quest). Refeito
@@ -357,7 +363,7 @@ AFRAME.registerComponent('quantum-map', {
   // Um QPS por andar (até ser coletado) e garrafas de Água de Amêndoa espalhadas.
   addItems(map, origin, cellSize) {
     // Itens nunca caem na água das Poolrooms (o jogador não entra nela).
-    const water = [...(window.quantumWorld?.water || [])].map((cell) => {
+    const water = [...(window.quantumWorld?.water || []), ...(window.quantumWorld?.bridges || [])].map((cell) => {
       const [x, z] = cell.split(',').map(Number);
       return { x, z };
     });

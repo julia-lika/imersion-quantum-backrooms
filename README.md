@@ -41,9 +41,11 @@ antes de ENTRAR NO LOBBY:
 Nas Poolrooms o miolo das salas abertas vira piscina funda: o jogador não
 entra na água (ela bloqueia como parede e o Salto de Fase não cai nela) e anda
 pela borda seca de azulejo. O mapa sempre deixa um caminho seco da entrada até
-todas as posições da porta e os itens. Dentro das piscinas nada um **monstro da
-água**: longe, só o alto da cabeça aparece; quando o jogador passa pela borda,
-ele nada até lá e emerge até o peito, e de perto a sanidade despenca. Ele nunca
+todas as posições da porta e os itens. As piscinas são ligadas por canais; onde
+um canal cruza o caminho, há uma ponte de azulejo. Pela água nada um **monstro
+gigante** (~2,7 m): ele sente o jogador em qualquer ponto do andar e segue pelos
+canais até a água mais perto dele, mergulha debaixo das pontes, emerge até o
+peito quando chega perto, e de perto a sanidade despenca. Ele nunca
 sai da água, então a regra é manter distância da borda.
 
 O labirinto, a porta em superposição, a entidade e a campanha são os mesmos nos

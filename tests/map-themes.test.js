@@ -156,3 +156,31 @@ test('o jogador não entra na piscina e o salto de fase não cai nela', async ()
   assert.equal(physics.findPhaseTarget(world, from, { x: 0, z: 1 }), null);
   assert.equal(physics.phaseBlocker(world, from, { x: 0, z: 1 }), 'water');
 });
+
+test('Poolrooms: as piscinas ficam ligadas por canais e as pontes mantêm o caminho seco', async () => {
+  const { planPools } = await import('../src/js/map-themes.js');
+  const { generateQuantumMap } = await import('../src/js/map-generator.js');
+  const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  for (let n = 0; n < 64; n += 1) {
+    const bits = (n * 2654435761 >>> 0).toString(2).padStart(32, '0').slice(-12);
+    const map = generateQuantumMap(bits);
+    const water = planPools(map.maze, map.regions, { keepDry: [...map.doorCandidates, map.stairs] });
+    const swim = new Set([...water, ...water.bridges]);
+    if (!swim.size) continue;
+    const [first] = swim;
+    const seen = new Set([first]);
+    const queue = [first];
+    for (let i = 0; i < queue.length; i += 1) {
+      const [x, z] = queue[i].split(',').map(Number);
+      N4.forEach(([dx, dz]) => {
+        const k = `${x + dx},${z + dz}`;
+        if (swim.has(k) && !seen.has(k)) {
+          seen.add(k);
+          queue.push(k);
+        }
+      });
+    }
+    assert.equal(seen.size, swim.size, `o monstro alcança toda a água (${bits})`);
+    water.bridges.forEach((k) => assert.ok(!water.has(k)));
+  }
+});
