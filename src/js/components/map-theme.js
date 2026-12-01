@@ -2,7 +2,7 @@
 // teto, luzes, céu e quais objetos aparecem. Fica na própria a-scene; o
 // phase-zero muda `name` a cada andar (o lobby e o cooperativo são sempre Backrooms).
 // As paredes e a água são do quantum-map (atributo `theme`).
-import { mapTheme } from '../map-themes.js?v=20261201-monster1';
+import { mapTheme } from '../map-themes.js?v=20261201-giant1';
 
 AFRAME.registerComponent('map-theme', {
   schema: {

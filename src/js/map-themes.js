@@ -126,13 +126,89 @@ export function planPools(maze, regions = [], { keepDry = [], start = { x: 1, z:
     if (group.length < minPool) group.forEach((c) => water.delete(c));
   });
 
-  ensureDryPaths(maze, water, start);
+  // Canais: liga todas as piscinas pelo caminho mais curto, para o monstro da
+  // água nadar pelo andar inteiro atrás do jogador. A entrada, as portas e os
+  // itens nunca viram canal.
+  connectPools(maze, water, (x, z) => !forced.has(key(x, z)) && !(x <= 2 && z <= 2));
+
+  // Onde a água isolaria parte do chão seco, a célula vira PONTE: o jogador
+  // anda por cima e o monstro passa por baixo (continua sendo água para ele).
+  const bridges = new Set();
+  ensureDryPaths(maze, water, start, bridges);
+  water.bridges = bridges;
+  return water;
+}
+
+function waterGroups(water) {
+  const groups = [];
+  const seen = new Set();
+  [...water].forEach((cell) => {
+    if (seen.has(cell)) return;
+    const group = [cell];
+    seen.add(cell);
+    for (let i = 0; i < group.length; i += 1) {
+      const [x, z] = group[i].split(',').map(Number);
+      N4.forEach(([dx, dz]) => {
+        const next = `${x + dx},${z + dz}`;
+        if (water.has(next) && !seen.has(next)) {
+          seen.add(next);
+          group.push(next);
+        }
+      });
+    }
+    groups.push(group);
+  });
+  return groups;
+}
+
+// Árvore de canais (Prim): a partir de uma piscina, abre o canal mais curto até
+// a piscina mais próxima ainda solta, até todas estarem ligadas.
+export function connectPools(maze, water, allowed = () => true) {
+  const groups = waterGroups(water);
+  if (groups.length < 2) return water;
+  const owner = new Map();
+  groups.forEach((group, index) => group.forEach((cell) => owner.set(cell, index)));
+  const linked = new Set([0]);
+  while (linked.size < groups.length) {
+    const sources = [...water].filter((cell) => linked.has(owner.get(cell)));
+    const parent = new Map(sources.map((cell) => [cell, null]));
+    const queue = [...sources];
+    let hit = null;
+    for (let i = 0; i < queue.length && !hit; i += 1) {
+      const [x, z] = queue[i].split(',').map(Number);
+      for (const [dx, dz] of N4) {
+        const nx = x + dx;
+        const nz = z + dz;
+        const k = `${nx},${nz}`;
+        if (parent.has(k) || maze[nz]?.[nx] !== '.') continue;
+        const other = owner.get(k);
+        if (other !== undefined && !linked.has(other)) {
+          parent.set(k, queue[i]);
+          hit = k;
+          break;
+        }
+        if (!allowed(nx, nz)) continue;
+        parent.set(k, queue[i]);
+        queue.push(k);
+      }
+    }
+    if (!hit) break;
+    const reached = owner.get(hit);
+    for (let k = parent.get(hit); k && !water.has(k); k = parent.get(k)) {
+      water.add(k);
+      owner.set(k, reached);
+    }
+    linked.add(reached);
+    // A piscina recém-ligada e o canal passam a contar como "ligados".
+    [...water].forEach((cell) => { if (owner.get(cell) === reached) owner.set(cell, 0); });
+    linked.add(0);
+  }
   return water;
 }
 
 // Garante que toda célula seca é alcançável da entrada sem pisar na água,
 // secando o mínimo de água possível (busca 0-1: andar na água custa 1).
-export function ensureDryPaths(maze, water, start = { x: 1, z: 1 }) {
+export function ensureDryPaths(maze, water, start = { x: 1, z: 1 }, bridges = null) {
   const key = (x, z) => `${x},${z}`;
   const free = (x, z) => maze[z]?.[x] === '.';
   for (let guard = 0; guard < 200; guard += 1) {
@@ -173,7 +249,9 @@ export function ensureDryPaths(maze, water, start = { x: 1, z: 1 }) {
       if (!target && cell === '.' && !water.has(k) && !reached.has(k) && cost.has(k)) target = k;
     }));
     if (!target) return water;
-    for (let k = target; k && !reached.has(k); k = parent.get(k)) water.delete(k);
+    for (let k = target; k && !reached.has(k); k = parent.get(k)) {
+      if (water.delete(k)) bridges?.add(k);
+    }
   }
   return water;
 }
@@ -212,6 +290,6 @@ export function waterShade(cells, { edge = 1, falloff = 0.85 } = {}) {
 
 if (typeof window !== 'undefined') {
   window.quantumMapThemes = {
-    MAP_THEMES, DEFAULT_MAP, normalizeMapId, mapTheme, themeForFloor, waterCells, waterShade, planPools, ensureDryPaths,
+    MAP_THEMES, DEFAULT_MAP, normalizeMapId, mapTheme, themeForFloor, waterCells, waterShade, planPools, ensureDryPaths, connectPools,
   };
 }

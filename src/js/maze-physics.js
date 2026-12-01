@@ -60,6 +60,8 @@ export function createMazeWorld(maze, { cellSize = CELL_SIZE, superposed = [], r
     quantum: createWallQuantum({ random }),
     // Poolrooms: células de piscina funda ("x,z"). O jogador não entra nelas.
     water: new Set(),
+    // Pontes sobre os canais: o jogador anda nelas; o monstro da água passa por baixo.
+    bridges: new Set(),
   };
 }
 

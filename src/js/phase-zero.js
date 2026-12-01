@@ -21,7 +21,7 @@ import {
   tickSurvival,
   toggleVisor as toggleVisorState,
 } from './survival-state.js?v=20261127-campaign1';
-import { startPosition } from './maze-physics.js?v=20261201-monster1';
+import { startPosition } from './maze-physics.js?v=20261201-giant1';
 import {
   AGENT_MESSAGE,
   CAMPAIGN,
@@ -29,7 +29,7 @@ import {
   isFinalFloor,
   isHardFloor,
 } from './campaign.js?v=20261127-2';
-import { mapTheme, normalizeMapId, themeForFloor } from './map-themes.js?v=20261201-monster1';
+import { mapTheme, normalizeMapId, themeForFloor } from './map-themes.js?v=20261201-giant1';
 
 const initialBits = '010110101100';
 const GEAR_STORAGE_KEY = 'quantum-backrooms-gear-v1';
@@ -87,7 +87,7 @@ const SURVIVAL_TICK_MS = 100;
 const FOG_BASE_DENSITY = 0.085;
 const FOG_ENRAGED_COLOR = '#2a0204';
 // Monstro da água das Poolrooms: raio (m) e queda de sanidade por segundo.
-const WATER_MONSTER = { radius: 1.9, drainPerSecond: 9 };
+const WATER_MONSTER = { radius: 2.7, drainPerSecond: 9 };
 let monsterWarned = false;
 
 // Estado compartilhado com os componentes A-Frame (fantasma, paredes superpostas).
