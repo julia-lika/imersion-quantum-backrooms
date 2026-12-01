@@ -110,7 +110,8 @@ AFRAME.registerComponent('dead-agent', {
         const x = cell.x + dx;
         const z = cell.z + dz;
         const key = `${x},${z}`;
-        if (distance.has(key) || world.maze[z]?.[x] !== '.') return;
+        // Poolrooms: o corpo fica no chão seco, nunca na piscina.
+        if (distance.has(key) || world.maze[z]?.[x] !== '.' || world.water?.has(key)) return;
         distance.set(key, d + 1);
         parent.set(key, cell);
         queue.push({ x, z });

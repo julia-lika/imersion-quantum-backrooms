@@ -85,3 +85,74 @@ test('a água recebe cor por vértice quando há colorAt', () => {
   const buffers = buildFloorQuads([{ x: 0, z: 0 }], { origin: 0, cellSize: 1, colorAt: () => [0.1, 0.2, 0.3] });
   assert.equal(buffers.colors.length, 12);
 });
+
+test('Poolrooms: piscinas fundas com borda seca e caminho a pé até tudo', async () => {
+  const { planPools } = await import('../src/js/map-themes.js');
+  const { generateQuantumMap } = await import('../src/js/map-generator.js');
+  const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  let totalWater = 0;
+  for (let n = 0; n < 64; n += 1) {
+    const bits = (n * 2654435761 >>> 0).toString(2).padStart(32, '0').slice(-12);
+    const map = generateQuantumMap(bits);
+    const keepDry = [...(map.doorCandidates || []), map.stairs];
+    const water = planPools(map.maze, map.regions, { keepDry });
+    totalWater += water.size;
+    keepDry.forEach((c) => assert.ok(!water.has(`${c.x},${c.z}`), `porta seca (${bits})`));
+    assert.ok(!water.has('1,1'));
+    // Toda célula seca é alcançável da entrada sem pisar na água.
+    const free = (x, z) => map.maze[z]?.[x] === '.';
+    const seen = new Set(['1,1']);
+    const queue = [[1, 1]];
+    for (let i = 0; i < queue.length; i += 1) {
+      const [x, z] = queue[i];
+      N4.forEach(([dx, dz]) => {
+        const k = `${x + dx},${z + dz}`;
+        if (!free(x + dx, z + dz) || water.has(k) || seen.has(k)) return;
+        seen.add(k);
+        queue.push([x + dx, z + dz]);
+      });
+    }
+    const allFree = new Set();
+    const anyFree = [[1, 1]];
+    for (let i = 0; i < anyFree.length; i += 1) {
+      const [x, z] = anyFree[i];
+      N4.forEach(([dx, dz]) => {
+        const k = `${x + dx},${z + dz}`;
+        if (!free(x + dx, z + dz) || allFree.has(k)) return;
+        allFree.add(k);
+        anyFree.push([x + dx, z + dz]);
+      });
+    }
+    allFree.forEach((k) => {
+      if (!water.has(k)) assert.ok(seen.has(k), `célula seca ${k} isolada pela água (${bits})`);
+    });
+    // Água nunca encosta em parede: sempre há borda seca para andar.
+    water.forEach((k) => {
+      const [x, z] = k.split(',').map(Number);
+      assert.ok(free(x, z));
+    });
+  }
+  assert.ok(totalWater > 0, 'algum andar tem piscina');
+});
+
+test('o jogador não entra na piscina e o salto de fase não cai nela', async () => {
+  const physics = await import('../src/js/maze-physics.js');
+  const maze = [
+    '#######',
+    '#.....#',
+    '#.....#',
+    '###.###',
+    '#.....#',
+    '#######',
+  ].map((row) => row.split(''));
+  const world = physics.createMazeWorld(maze, { cellSize: 1 });
+  world.water = new Set(['3,1']);
+  const at = physics.cellToWorld(world, 1, 1);
+  const moved = physics.resolveMove(world, at, { x: 2, z: 0 });
+  assert.ok(moved.x < physics.cellToWorld(world, 3, 1).x - 0.5, 'parou antes da água');
+  assert.equal(physics.isCellSolid(world, 3, 1), false, 'água não é parede');
+  world.water = new Set(['2,4']);
+  const from = physics.cellToWorld(world, 2, 2);
+  assert.equal(physics.findPhaseTarget(world, from, { x: 0, z: 1 }), null);
+  assert.equal(physics.phaseBlocker(world, from, { x: 0, z: 1 }), 'water');
+});

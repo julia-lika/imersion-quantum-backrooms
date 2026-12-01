@@ -34,12 +34,20 @@ Na tela inicial (e no menu dentro do VR) dá para escolher o mapa do modo solo
 antes de ENTRAR NO LOBBY:
 
 - **Backrooms (Nível 0)**: o mapa de sempre, carpete e papel de parede amarelo.
-- **Poolrooms (Nível 37)**: azulejo branco, luz fria, névoa verde-água e água
-  "sem fundo" nas salas abertas (qubit = 1: verde-água na borda, preta no meio), com arandelas, grades de ventilação,
-  bancos de azulejo e ralos.
+- **Poolrooms (Nível 37)**: azulejo branco, luz fria, névoa verde-água e
+  piscinas "sem fundo" nas salas abertas (qubit = 1: verde-água na borda, preta
+  no meio), com arandelas, grades de ventilação, bancos de azulejo e ralos.
+
+Nas Poolrooms o miolo das salas abertas vira piscina funda: o jogador não
+entra na água (ela bloqueia como parede e o Salto de Fase não cai nela) e anda
+pela borda seca de azulejo. O mapa sempre deixa um caminho seco da entrada até
+todas as posições da porta e os itens. Dentro das piscinas nada um **monstro da
+água**: longe, só o alto da cabeça aparece; quando o jogador passa pela borda,
+ele nada até lá e emerge até o peito, e de perto a sanidade despenca. Ele nunca
+sai da água, então a regra é manter distância da borda.
 
 O labirinto, a porta em superposição, a entidade e a campanha são os mesmos nos
-dois mapas: só o visual muda. O lobby de treinamento continua igual, e a porta
+dois mapas. O lobby de treinamento continua igual, e a porta
 dele leva ao andar 1 do mapa escolhido. A escolha fica salva no save, então
 CONTINUAR volta no mesmo mapa. O modo cooperativo usa sempre as Backrooms.
 
