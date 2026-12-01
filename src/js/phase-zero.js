@@ -7,7 +7,7 @@ import {
   markStairsReached,
   recordMeasurement,
   saveGameState,
-} from './game-state.js?v=20261130-pool1';
+} from './game-state.js?v=20261201-abyss1';
 import {
   advanceQuantumStream,
   collapseQuantumState,
@@ -29,7 +29,7 @@ import {
   isFinalFloor,
   isHardFloor,
 } from './campaign.js?v=20261127-2';
-import { mapTheme, normalizeMapId, themeForFloor } from './map-themes.js?v=20261130-pool1';
+import { mapTheme, normalizeMapId, themeForFloor } from './map-themes.js?v=20261201-abyss1';
 
 const initialBits = '010110101100';
 const GEAR_STORAGE_KEY = 'quantum-backrooms-gear-v1';

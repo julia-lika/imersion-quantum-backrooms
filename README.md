@@ -35,7 +35,7 @@ antes de ENTRAR NO LOBBY:
 
 - **Backrooms (Nível 0)**: o mapa de sempre, carpete e papel de parede amarelo.
 - **Poolrooms (Nível 37)**: azulejo branco, luz fria, névoa verde-água e água
-  rasa nas salas abertas (qubit = 1), com arandelas, grades de ventilação,
+  "sem fundo" nas salas abertas (qubit = 1: verde-água na borda, preta no meio), com arandelas, grades de ventilação,
   bancos de azulejo e ralos.
 
 O labirinto, a porta em superposição, a entidade e a campanha são os mesmos nos

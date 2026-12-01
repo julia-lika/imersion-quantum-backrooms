@@ -68,3 +68,20 @@ test('a página traz a escolha de mapa e os assets das Poolrooms existem', () =>
   assert.ok(assets.length >= 6);
   assets.forEach((path) => assert.ok(existsSync(new URL(`../src/${path}`, import.meta.url)), path));
 });
+
+test('água sem fundo: clara na borda e escurecendo até o abismo no meio', async () => {
+  const { waterShade } = await import('../src/js/map-themes.js');
+  const cells = [];
+  for (let x = 0; x < 7; x += 1) for (let z = 0; z < 7; z += 1) cells.push({ x, z });
+  const shade = waterShade(cells);
+  const border = shade(0, 3, -1, 1);
+  const middle = shade(3, 3, 1, 1);
+  assert.ok(border > 0.99);
+  assert.ok(middle < 0.2);
+  assert.ok(shade(1, 3, 1, 1) > middle);
+});
+
+test('a água recebe cor por vértice quando há colorAt', () => {
+  const buffers = buildFloorQuads([{ x: 0, z: 0 }], { origin: 0, cellSize: 1, colorAt: () => [0.1, 0.2, 0.3] });
+  assert.equal(buffers.colors.length, 12);
+});
