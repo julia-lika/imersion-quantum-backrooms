@@ -116,7 +116,9 @@ Created by Cenji.
 
 `models/water-monster.glb` is the monster model provided by the project owner
 (a textured bust with painted eyes, originally 18.8 MB with 670k triangles and
-a 4096 texture). It was reduced for the Quest with gltf-transform and
-meshoptimizer: 24k triangles and a 2048 JPEG texture (kept larger so the eyes
-stay sharp), plus a small emissive mask with only the painted eyes so they
-glow in the dark (663 KB). Normals are computed at load time.
+a 4096 texture). It was reduced for the Quest with meshoptimizer's
+attribute-aware simplifier (`simplifyWithAttributes` with the `Permissive`
+flag, so it can collapse across the many UV seams without breaking the shape):
+60k triangles, smooth normals baked from welded positions, the original
+texture, plus a small emissive mask with only the painted eyes so they glow in
+the dark. Positions are quantized with gltf-transform (1.9 MB).
