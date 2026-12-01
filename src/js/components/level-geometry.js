@@ -162,6 +162,8 @@ export function buildFloorQuads(cells, {
   cellSize,
   y = 0,
   uvScale = 0.5,
+  // Opcional: (x, z, sx, sz) -> [r, g, b] por vértice (cada canto da célula).
+  colorAt = null,
 }) {
   const buffers = createBuffers();
   const half = cellSize / 2;
@@ -176,6 +178,7 @@ export function buildFloorQuads(cells, {
       buffers.positions.push(px, y, pz);
       buffers.normals.push(0, 1, 0);
       buffers.uvs.push(px * uvScale, -pz * uvScale);
+      if (colorAt) buffers.colors.push(...colorAt(x, z, sx, sz));
     });
     // Anti-horária vista de cima (normal para +Y).
     buffers.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);

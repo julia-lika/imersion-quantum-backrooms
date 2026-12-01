@@ -1,5 +1,5 @@
-import { buildFloorQuads, buildLightPanels, buildWallGeometry } from './level-geometry.js?v=20261130-pool1';
-import { mapTheme, waterCells } from '../map-themes.js?v=20261130-pool1';
+import { buildFloorQuads, buildLightPanels, buildWallGeometry } from './level-geometry.js?v=20261201-abyss1';
+import { mapTheme, waterCells, waterShade } from '../map-themes.js?v=20261201-abyss1';
 import { buildLobby } from './lobby/lobby-builder.js?v=20261127-1';
 
 const LOBBY_RESPAWN_MS = 10000;
@@ -142,9 +142,19 @@ AFRAME.registerComponent('quantum-map', {
     this.addStaticMesh('light-panels', panels, this.materials.lightPanel);
     window.quantumLightFixtures = fixtures;
 
-    // Poolrooms: água rasa nas salas abertas (só visual; dá para andar dentro).
+    // Poolrooms: água "sem fundo" nas salas abertas (só visual; dá para andar
+    // por cima). Opaca, para o chão não aparecer: perto da borda tem um tom
+    // verde-água e escurece até o preto no meio da piscina (cor por vértice).
     if (!lobby && this.theme.water) {
-      const water = buildFloorQuads(waterCells(map.maze, map.regions), { origin, cellSize, y: 0.07 });
+      const cells = waterCells(map.maze, map.regions);
+      const shade = waterShade(cells, { falloff: 1.4 });
+      const water = buildFloorQuads(cells, {
+        origin, cellSize, y: 0.03,
+        colorAt: (x, z, sx, sz) => {
+          const t = shade(x, z, sx, sz);
+          return [0.005 + 0.45 * t, 0.012 + 0.75 * t, 0.018 + 0.75 * t];
+        },
+      });
       this.addStaticMesh('water', water, this.materials.water);
       const mesh = this.el.getObject3D('water');
       if (mesh) mesh.renderOrder = 2;
@@ -524,18 +534,20 @@ AFRAME.registerComponent('quantum-map', {
     return materials;
   },
 
-  // Água das Poolrooms: lâmina verde-azulada translúcida com reflexos de
-  // cáusticas desenhados num canvas, que deslizam devagar (tick).
+  // Água das Poolrooms, "sem fundo": opaca e escura, só com ondulações fracas
+  // na superfície (canvas que desliza devagar no tick). Olhando para baixo é um
+  // poço preto; de lado (ângulo rasante) a superfície reflete um verde-água
+  // frio, como água muito funda. As luzes do teto viram brilhos (pouca rugosidade).
   createWaterMaterial() {
     const canvas = document.createElement('canvas');
     canvas.width = 256;
     canvas.height = 256;
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#2f9fa6';
+    ctx.fillStyle = '#3a8f93';
     ctx.fillRect(0, 0, 256, 256);
     const random = this.seededRandom('1011');
-    ctx.strokeStyle = 'rgba(210, 255, 250, 0.35)';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(190, 255, 250, 0.16)';
+    ctx.lineWidth = 1.5;
     for (let index = 0; index < 60; index += 1) {
       const x = random() * 256;
       const y = random() * 256;
@@ -553,15 +565,25 @@ AFRAME.registerComponent('quantum-map', {
     map.wrapS = THREE.RepeatWrapping;
     map.wrapT = THREE.RepeatWrapping;
     if ('colorSpace' in map) map.colorSpace = THREE.SRGBColorSpace;
-    return new THREE.MeshStandardMaterial({
+    const material = new THREE.MeshStandardMaterial({
       map,
-      color: '#9fe3e0',
-      transparent: true,
-      opacity: 0.55,
-      roughness: 0.08,
-      metalness: 0.1,
-      depthWrite: false,
+      color: '#ffffff',
+      vertexColors: true,
+      roughness: 0.06,
+      metalness: 0,
     });
+    material.onBeforeCompile = (shader) => {
+      const hook = shader.fragmentShader.includes('#include <opaque_fragment>')
+        ? '#include <opaque_fragment>'
+        : '#include <output_fragment>';
+      shader.fragmentShader = shader.fragmentShader.replace(hook, `
+        // Fresnel: de cima, abismo; de lado, reflexo frio da superfície.
+        float waterFacing = clamp(abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0);
+        float waterFresnel = pow(1.0 - waterFacing, 4.0);
+        outgoingLight = outgoingLight * (0.25 + 0.75 * waterFresnel) + vec3(0.02, 0.09, 0.1) * waterFresnel;
+        ${hook}`);
+    };
+    return material;
   },
 
   tick(time) {

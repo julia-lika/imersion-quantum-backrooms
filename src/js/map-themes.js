@@ -86,6 +86,38 @@ export function waterCells(maze, regions = []) {
   return cells;
 }
 
+// Profundidade aparente da água "sem fundo": cada célula de água ganha a
+// distância (em células) até a borda seca mais próxima. Um canto vale o menor
+// valor das 4 células que o tocam, então a borda é 0 e o meio da piscina fundo.
+// Devolve (x, z, sx, sz) -> tom de 0 (abismo) a 1 (borda).
+export function waterShade(cells, { edge = 1, falloff = 0.85 } = {}) {
+  const depth = new Map(cells.map(({ x, z }) => [`${x},${z}`, Infinity]));
+  const queue = [];
+  cells.forEach(({ x, z }) => {
+    const nearDry = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => !depth.has(`${x + dx},${z + dz}`));
+    if (nearDry) {
+      depth.set(`${x},${z}`, 1);
+      queue.push([x, z]);
+    }
+  });
+  for (let head = 0; head < queue.length; head += 1) {
+    const [x, z] = queue[head];
+    const next = depth.get(`${x},${z}`) + 1;
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dz]) => {
+      const key = `${x + dx},${z + dz}`;
+      if (depth.has(key) && depth.get(key) > next) {
+        depth.set(key, next);
+        queue.push([x + dx, z + dz]);
+      }
+    });
+  }
+  const cellDepth = (x, z) => depth.get(`${x},${z}`) ?? 0;
+  return (x, z, sx, sz) => {
+    const d = Math.min(cellDepth(x, z), cellDepth(x + sx, z), cellDepth(x, z + sz), cellDepth(x + sx, z + sz));
+    return edge * Math.exp(-falloff * d);
+  };
+}
+
 if (typeof window !== 'undefined') {
-  window.quantumMapThemes = { MAP_THEMES, DEFAULT_MAP, normalizeMapId, mapTheme, themeForFloor, waterCells };
+  window.quantumMapThemes = { MAP_THEMES, DEFAULT_MAP, normalizeMapId, mapTheme, themeForFloor, waterCells, waterShade };
 }

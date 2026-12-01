@@ -106,7 +106,7 @@ pack (the license does not allow redistributing it as an asset pack):
 | `models/poolrooms/PRP_06_WallLight.glb` | unchanged |
 | `models/poolrooms/PRP_08_TiledBench.glb` | unchanged |
 
-The water is drawn by the game (`quantum-map.js`), not taken from the pack.
+The bottomless water is drawn by the game (`quantum-map.js`), not taken from the pack.
 The original license is kept in `models/poolrooms/LICENSE.txt`: personal and
 commercial use allowed, attribution appreciated.
 
