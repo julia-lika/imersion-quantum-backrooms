@@ -86,6 +86,98 @@ export function waterCells(maze, regions = []) {
   return cells;
 }
 
+// Piscinas fundas das Poolrooms: o jogador NÃO entra na água. Só o miolo das
+// salas abertas vira piscina; a faixa de 1 célula junto das paredes fica seca
+// (borda para andar), assim como a entrada, as posições da porta, os itens e
+// `keepDry`. Depois, se alguma parte seca ficou isolada pela água, abre-se uma
+// passarela seca (o caminho que atravessa menos água) até ela: toda célula seca
+// continua alcançável a pé a partir da entrada.
+const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const N8 = [...N4, [1, 1], [1, -1], [-1, 1], [-1, -1]];
+
+export function planPools(maze, regions = [], { keepDry = [], start = { x: 1, z: 1 }, minPool = 3 } = {}) {
+  const key = (x, z) => `${x},${z}`;
+  const free = (x, z) => maze[z]?.[x] === '.';
+  const forced = new Set(keepDry.filter(Boolean).map(({ x, z }) => key(x, z)));
+  forced.add(key(start.x, start.z));
+  const water = new Set();
+  waterCells(maze, regions).forEach(({ x, z }) => {
+    if (forced.has(key(x, z))) return;
+    if (!N8.every(([dx, dz]) => free(x + dx, z + dz))) return;
+    water.add(key(x, z));
+  });
+
+  // Poças pequenas demais parecem buracos: viram chão seco.
+  const seen = new Set();
+  [...water].forEach((cell) => {
+    if (seen.has(cell)) return;
+    const group = [cell];
+    seen.add(cell);
+    for (let i = 0; i < group.length; i += 1) {
+      const [x, z] = group[i].split(',').map(Number);
+      N4.forEach(([dx, dz]) => {
+        const next = key(x + dx, z + dz);
+        if (water.has(next) && !seen.has(next)) {
+          seen.add(next);
+          group.push(next);
+        }
+      });
+    }
+    if (group.length < minPool) group.forEach((c) => water.delete(c));
+  });
+
+  ensureDryPaths(maze, water, start);
+  return water;
+}
+
+// Garante que toda célula seca é alcançável da entrada sem pisar na água,
+// secando o mínimo de água possível (busca 0-1: andar na água custa 1).
+export function ensureDryPaths(maze, water, start = { x: 1, z: 1 }) {
+  const key = (x, z) => `${x},${z}`;
+  const free = (x, z) => maze[z]?.[x] === '.';
+  for (let guard = 0; guard < 200; guard += 1) {
+    const reached = new Set([key(start.x, start.z)]);
+    const queue = [[start.x, start.z]];
+    for (let i = 0; i < queue.length; i += 1) {
+      const [x, z] = queue[i];
+      N4.forEach(([dx, dz]) => {
+        const k = key(x + dx, z + dz);
+        if (!free(x + dx, z + dz) || water.has(k) || reached.has(k)) return;
+        reached.add(k);
+        queue.push([x + dx, z + dz]);
+      });
+    }
+    const cost = new Map([...reached].map((k) => [k, 0]));
+    const parent = new Map();
+    const deque = [...reached];
+    while (deque.length) {
+      const current = deque.shift();
+      const [x, z] = current.split(',').map(Number);
+      N4.forEach(([dx, dz]) => {
+        const nx = x + dx;
+        const nz = z + dz;
+        const k = key(nx, nz);
+        if (!free(nx, nz)) return;
+        const c = cost.get(current) + (water.has(k) ? 1 : 0);
+        if (cost.has(k) && cost.get(k) <= c) return;
+        cost.set(k, c);
+        parent.set(k, current);
+        if (water.has(k)) deque.push(k);
+        else deque.unshift(k);
+      });
+    }
+    // Parte seca isolada (alcançável só atravessando água): seca o caminho.
+    let target = null;
+    maze.forEach((row, z) => row.forEach((cell, x) => {
+      const k = key(x, z);
+      if (!target && cell === '.' && !water.has(k) && !reached.has(k) && cost.has(k)) target = k;
+    }));
+    if (!target) return water;
+    for (let k = target; k && !reached.has(k); k = parent.get(k)) water.delete(k);
+  }
+  return water;
+}
+
 // Profundidade aparente da água "sem fundo": cada célula de água ganha a
 // distância (em células) até a borda seca mais próxima. Um canto vale o menor
 // valor das 4 células que o tocam, então a borda é 0 e o meio da piscina fundo.
@@ -119,5 +211,7 @@ export function waterShade(cells, { edge = 1, falloff = 0.85 } = {}) {
 }
 
 if (typeof window !== 'undefined') {
-  window.quantumMapThemes = { MAP_THEMES, DEFAULT_MAP, normalizeMapId, mapTheme, themeForFloor, waterCells, waterShade };
+  window.quantumMapThemes = {
+    MAP_THEMES, DEFAULT_MAP, normalizeMapId, mapTheme, themeForFloor, waterCells, waterShade, planPools, ensureDryPaths,
+  };
 }

@@ -21,7 +21,7 @@ import {
   tickSurvival,
   toggleVisor as toggleVisorState,
 } from './survival-state.js?v=20261127-campaign1';
-import { startPosition } from './maze-physics.js?v=20261127-2';
+import { startPosition } from './maze-physics.js?v=20261201-monster1';
 import {
   AGENT_MESSAGE,
   CAMPAIGN,
@@ -29,7 +29,7 @@ import {
   isFinalFloor,
   isHardFloor,
 } from './campaign.js?v=20261127-2';
-import { mapTheme, normalizeMapId, themeForFloor } from './map-themes.js?v=20261201-abyss1';
+import { mapTheme, normalizeMapId, themeForFloor } from './map-themes.js?v=20261201-monster1';
 
 const initialBits = '010110101100';
 const GEAR_STORAGE_KEY = 'quantum-backrooms-gear-v1';
@@ -86,6 +86,9 @@ const SURVIVAL_TICK_MS = 100;
 // Névoa escura de base (o index.html define a cor); sobe com a loucura.
 const FOG_BASE_DENSITY = 0.085;
 const FOG_ENRAGED_COLOR = '#2a0204';
+// Monstro da água das Poolrooms: raio (m) e queda de sanidade por segundo.
+const WATER_MONSTER = { radius: 1.9, drainPerSecond: 9 };
+let monsterWarned = false;
 
 // Estado compartilhado com os componentes A-Frame (fantasma, paredes superpostas).
 window.quantumPlayer = {
@@ -457,6 +460,7 @@ function mapLabel(map = game.current.map) {
 }
 
 function syncMap() {
+  if (window.quantumPlayer.floor !== game.current.floor) monsterWarned = false;
   window.quantumPlayer.floor = game.current.floor;
   syncCampaign();
   const floor = game.current.floors[game.current.floor];
@@ -789,16 +793,29 @@ function updateSurvival() {
 
   setVisor(result.state);
   setSanity(result.sanity);
+  // Poolrooms: o monstro da água (water-monster.js) emergido perto da borda.
+  const monster = window.quantumPlayer.waterMonster;
+  const monsterNear = Boolean(monster && monster.risen > 0.45 && monster.distance < WATER_MONSTER.radius);
+  if (monsterNear) {
+    const strength = 1 - monster.distance / WATER_MONSTER.radius;
+    setSanity(game.current.sanity - WATER_MONSTER.drainPerSecond * (0.4 + strength) * (SURVIVAL_TICK_MS / 1000));
+    if (!monsterWarned) {
+      monsterWarned = true;
+      elements['backrooms-scene'].emit('screen-effect', { type: 'flash', color: '#00262a', duration: 900, peak: 0.6 });
+      setHint('TEM ALGO NA PISCINA — afaste-se da borda: ele não sai da água, mas te enlouquece de perto');
+    }
+    if (game.current.sanity <= 0 && !result.events.includes('sanity-lost')) result.events.push('sanity-lost');
+  }
   document.body.classList.toggle(
     'ghost-contact',
-    ghost.distance <= SURVIVAL.ghostContactRadiusCells
+    ghost.distance <= SURVIVAL.ghostContactRadiusCells || monsterNear
   );
   // Em VR o CSS não aparece: o componente vr-effects lê este estado a cada quadro.
   // O efeito cresce a partir de ~3 células e chega ao máximo no contato.
   window.quantumPlayer.effects = {
     contact: ghost.distance <= SURVIVAL.ghostContactRadiusCells
       ? 1
-      : Math.max(0, 1 - ghost.distance / 3),
+      : Math.max(0, 1 - ghost.distance / 3, monsterNear ? 1 - monster.distance / WATER_MONSTER.radius : 0),
     visor: survival.visor,
     madness: 1 - game.current.sanity / 100,
   };
@@ -967,6 +984,10 @@ function bindGameEvents() {
   scene.addEventListener('phase-shift-attempt', resolvePhaseShift);
   scene.addEventListener('phase-shift-blocked', ({ detail }) => {
     if (!isActive()) return;
+    if (detail?.reason === 'water') {
+      setHint('ÁGUA DO OUTRO LADO — o salto de fase não cai numa piscina funda');
+      return;
+    }
     setHint(detail?.reason === 'superposed'
       ? 'PAREDE EM SUPERPOSIÇÃO — o salto de fase não passa por ela: ligue o visor (Z) e encoste quando ela estiver bem transparente (alta chance de passagem)'
       : 'NADA PARA ATRAVESSAR — encoste as palmas numa parede');

@@ -1,5 +1,5 @@
-import { buildFloorQuads, buildLightPanels, buildWallGeometry } from './level-geometry.js?v=20261201-abyss1';
-import { mapTheme, waterCells, waterShade } from '../map-themes.js?v=20261201-abyss1';
+import { buildFloorQuads, buildLightPanels, buildWallGeometry } from './level-geometry.js?v=20261201-monster1';
+import { mapTheme, planPools, waterShade } from '../map-themes.js?v=20261201-monster1';
 import { buildLobby } from './lobby/lobby-builder.js?v=20261127-1';
 
 const LOBBY_RESPAWN_MS = 10000;
@@ -142,23 +142,8 @@ AFRAME.registerComponent('quantum-map', {
     this.addStaticMesh('light-panels', panels, this.materials.lightPanel);
     window.quantumLightFixtures = fixtures;
 
-    // Poolrooms: água "sem fundo" nas salas abertas (só visual; dá para andar
-    // por cima). Opaca, para o chão não aparecer: perto da borda tem um tom
-    // verde-água e escurece até o preto no meio da piscina (cor por vértice).
-    if (!lobby && this.theme.water) {
-      const cells = waterCells(map.maze, map.regions);
-      const shade = waterShade(cells, { falloff: 1.4 });
-      const water = buildFloorQuads(cells, {
-        origin, cellSize, y: 0.03,
-        colorAt: (x, z, sx, sz) => {
-          const t = shade(x, z, sx, sz);
-          return [0.005 + 0.45 * t, 0.012 + 0.75 * t, 0.018 + 0.75 * t];
-        },
-      });
-      this.addStaticMesh('water', water, this.materials.water);
-      const mesh = this.el.getObject3D('water');
-      if (mesh) mesh.renderOrder = 2;
-    }
+    // Poolrooms: piscinas fundas no miolo das salas abertas, com borda seca.
+    if (!lobby && this.theme.water) this.rebuildWater([map.stairs]);
 
     // Paredes em superposição continuam separadas porque mudam de material.
     superposed.forEach((wall) => this.addSuperposedWall(wall));
@@ -180,6 +165,45 @@ AFRAME.registerComponent('quantum-map', {
       doorModel: Boolean(document.querySelector('#door-yellow-model')?.data),
     };
     this.el.sceneEl.emit('maze-world-updated', { stairs: map.stairs, items: this.itemCells, lobby });
+  },
+
+  // Piscinas "sem fundo" das Poolrooms. O jogador não entra na água
+  // (window.quantumWorld.water bloqueia como parede, ver maze-physics.js) e o
+  // monstro da água só anda nela. Opaca, para o chão não aparecer: perto da
+  // borda tem um tom verde-água e escurece até o preto no meio (cor por vértice).
+  // Refeita quando a decoerência reorganiza um trecho do andar.
+  rebuildWater(keepDry = []) {
+    const world = window.quantumWorld;
+    const info = this.mapInfo;
+    if (!world || !info || info.lobby || !this.theme.water) return;
+    const name = 'water';
+    const old = this.el.getObject3D(name);
+    if (old) {
+      old.geometry.dispose();
+      this.el.removeObject3D(name);
+      this.staticMeshes = (this.staticMeshes || []).filter((entry) => entry !== name);
+    }
+    const head = document.getElementById('player-head')?.object3D.position;
+    const playerCell = head && window.quantumPhysics?.worldToCell(world, head.x, head.z);
+    world.water = planPools(world.maze, info.regions, {
+      keepDry: [...keepDry, ...(info.doorCandidates || []), info.stairs, ...(this.itemCells || []), playerCell],
+    });
+    const cells = [...world.water].map((cell) => {
+      const [x, z] = cell.split(',').map(Number);
+      return { x, z };
+    });
+    const shade = waterShade(cells, { falloff: 1.4 });
+    const water = buildFloorQuads(cells, {
+      origin: info.origin, cellSize: info.cellSize, y: 0.03,
+      colorAt: (x, z, sx, sz) => {
+        const t = shade(x, z, sx, sz);
+        return [0.005 + 0.45 * t, 0.012 + 0.75 * t, 0.018 + 0.75 * t];
+      },
+    });
+    this.addStaticMesh(name, water, this.materials.water);
+    const mesh = this.el.getObject3D(name);
+    if (mesh) mesh.renderOrder = 2;
+    this.el.sceneEl.emit('pool-water-updated', { cells });
   },
 
   // Paredes fixas viram um único mesh (poucas draw calls no Quest). Refeito
@@ -288,6 +312,7 @@ AFRAME.registerComponent('quantum-map', {
     });
     superposed.forEach((wall) => this.addSuperposedWall(wall));
     this.rebuildWalls();
+    this.rebuildWater();
   },
 
   // Modo cooperativo: o operador manda o labirinto inteiro (uma linha de texto
@@ -331,7 +356,13 @@ AFRAME.registerComponent('quantum-map', {
 
   // Um QPS por andar (até ser coletado) e garrafas de Água de Amêndoa espalhadas.
   addItems(map, origin, cellSize) {
+    // Itens nunca caem na água das Poolrooms (o jogador não entra nela).
+    const water = [...(window.quantumWorld?.water || [])].map((cell) => {
+      const [x, z] = cell.split(',').map(Number);
+      return { x, z };
+    });
     const exclude = [
+      ...water,
       { x: 1, z: 1 }, { x: 2, z: 1 }, { x: 1, z: 2 },
       { x: map.stairs.x, z: map.stairs.z },
     ];

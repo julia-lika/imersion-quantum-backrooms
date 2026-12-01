@@ -78,7 +78,8 @@ AFRAME.registerComponent('pool-props', {
     const cells = [];
     maze.forEach((row, z) => {
       row.forEach((cell, x) => {
-        if (cell !== '.' || (x <= 2 && z <= 2)) return;
+        // Nada na piscina funda: os objetos ficam na borda seca.
+        if (cell !== '.' || (x <= 2 && z <= 2) || world.water?.has(`${x},${z}`)) return;
         if (stairs && Math.abs(stairs.x - x) + Math.abs(stairs.z - z) <= 1) return;
         if (items.some((item) => item.x === x && item.z === z)) return;
         const walls = POOL_DIRECTIONS.filter(([dx, dz]) => (
@@ -92,9 +93,9 @@ AFRAME.registerComponent('pool-props', {
     const used = new Set();
     const half = world.cellSize / 2;
     let placed = 0;
-    const free = (x, z) => maze[z]?.[x] === '.' && !used.has(`${x},${z}`);
+    const free = (x, z) => maze[z]?.[x] === '.' && !used.has(`${x},${z}`) && !world.water?.has(`${x},${z}`);
     // Banco (2 m x 0,65 m): só numa sala, com parede contínua de 3 células atrás
-    // e espaço livre na frente, para não fechar um corredor de 1 célula.
+    // e chão seco na frente, para não fechar um corredor nem a borda da piscina.
     const benchWall = (cell) => cell.walls.find(([dx, dz]) => {
       const [lx, lz] = [dz, dx];
       return free(cell.x - dx, cell.z - dz)

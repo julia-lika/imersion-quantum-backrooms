@@ -111,3 +111,10 @@ The original license is kept in `models/poolrooms/LICENSE.txt`: personal and
 commercial use allowed, attribution appreciated.
 
 Created by Cenji.
+
+## Water monster (Poolrooms)
+
+`models/water-monster.glb` is the monster model provided by the project owner
+(a textured bust, originally 18.8 MB with 670k triangles and a 4096 texture).
+It was reduced for the Quest with gltf-transform and meshoptimizer: 20k
+triangles and a 1024 JPEG texture, 444 KB. Normals are computed at load time.
