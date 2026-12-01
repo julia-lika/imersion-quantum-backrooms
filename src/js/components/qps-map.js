@@ -119,9 +119,10 @@ AFRAME.registerComponent('qps-map', {
     for (let z = Math.max(0, Math.floor(player.z - radius)); z <= Math.min(world.size - 1, Math.ceil(player.z + radius)); z += 1) {
       for (let x = Math.max(0, Math.floor(player.x - radius)); x <= Math.min(world.size - 1, Math.ceil(player.x + radius)); x += 1) {
         if (Math.hypot(x - player.x, z - player.z) > radius) continue;
-        this.memory.cells[z][x] = world.maze[z][x];
-        this.memory.versions[z][x] = versions[this.sectorOf(x, z)?.id] ?? 0;
         const key = `${x},${z}`;
+        // Poolrooms: 'W' = piscina funda (não dá para andar), 'B' = ponte.
+        this.memory.cells[z][x] = world.water?.has(key) ? 'W' : world.bridges?.has(key) ? 'B' : world.maze[z][x];
+        this.memory.versions[z][x] = versions[this.sectorOf(x, z)?.id] ?? 0;
         if (world.superposed.has(key)) this.memory.superposed.add(key);
         else this.memory.superposed.delete(key);
       }
@@ -137,7 +138,8 @@ AFRAME.registerComponent('qps-map', {
       const value = cells[z]?.[x];
       return value === '#' || value === 'F';
     };
-    const free = (x, z) => cells[z]?.[x] === '.' && x > 0 && z > 0 && x < size - 1 && z < size - 1;
+    // Ponte conta como chão; piscina ('W') não: o salto não cai na água.
+    const free = (x, z) => (cells[z]?.[x] === '.' || cells[z]?.[x] === 'B') && x > 0 && z > 0 && x < size - 1 && z < size - 1;
     const marked = new Map();
     for (let z = 1; z < size - 1; z += 1) {
       for (let x = 1; x < size - 1; x += 1) {
@@ -252,6 +254,12 @@ AFRAME.registerComponent('qps-map', {
           ctx.fillStyle = `rgba(201, 163, 255, ${alpha.toFixed(2)})`;
         } else if (phase.has(`${x},${z}`)) {
           ctx.fillStyle = live ? 'rgba(68, 255, 220, 0.95)' : 'rgba(68, 255, 220, 0.5)';
+        } else if (value === 'W') {
+          // Piscina funda das Poolrooms: azul-escuro, não dá para andar.
+          ctx.fillStyle = live ? 'rgba(30, 105, 215, 0.95)' : 'rgba(30, 105, 215, 0.5)';
+        } else if (value === 'B') {
+          // Ponte sobre canal: chão por cima, água por baixo.
+          ctx.fillStyle = live ? 'rgba(150, 200, 245, 0.85)' : 'rgba(150, 200, 245, 0.4)';
         } else if (value === 'F') {
           // Móveis do lobby.
           ctx.fillStyle = live ? 'rgba(70, 130, 255, 0.95)' : 'rgba(70, 130, 255, 0.5)';
@@ -299,6 +307,19 @@ AFRAME.registerComponent('qps-map', {
       ctx.arc(left + (ix + 0.5) * cell, top + (iz + 0.5) * cell, cell * 0.32, 0, Math.PI * 2);
       ctx.fill();
     });
+
+    // Monstro da água: aparece só enquanto está dentro do raio do QPS.
+    const monster = document.getElementById('water-monster')?.object3D;
+    if (monster?.visible && player) {
+      const mx = (monster.position.x - world.origin) / world.cellSize;
+      const mz = (monster.position.z - world.origin) / world.cellSize;
+      if (Math.hypot(mx - player.x, mz - player.z) <= radius + 0.5) {
+        ctx.fillStyle = '#ff4d5e';
+        ctx.beginPath();
+        ctx.arc(left + (mx + 0.5) * cell, top + (mz + 0.5) * cell, cell * 0.55, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
 
     // Porta (quando já revelada) e posição atual do jogador.
     const mapInfo = document.querySelector('#quantum-map')?.components['quantum-map'];
@@ -362,6 +383,15 @@ AFRAME.registerComponent('qps-map', {
     ctx.fillText('● AZUL: OBJETOS', pad, legendY + 60);
     ctx.fillStyle = '#e3cc4b';
     ctx.fillText('■ AMARELO: PORTA  ┆ POSSÍVEL', pad + 200, legendY + 60);
+    if (memory.cells.some((row) => row.some((value) => value === 'W' || value === 'B'))) {
+      ctx.font = `16px ${MAP_MONO}`;
+      ctx.fillStyle = 'rgb(60, 140, 240)';
+      ctx.fillText('■ PISCINA (NÃO ANDA)', pad, legendY + 78);
+      ctx.fillStyle = 'rgb(150, 200, 245)';
+      ctx.fillText('■ PONTE', pad + 215, legendY + 78);
+      ctx.fillStyle = '#ff4d5e';
+      ctx.fillText('● MONSTRO', pad + 310, legendY + 78);
+    }
     this.texture.needsUpdate = true;
   },
 
