@@ -44,9 +44,11 @@ AFRAME.registerComponent('water-monster', {
         object.material.color.setRGB(4, 4.4, 4.4);
         object.material.roughness = 0.28;
         object.material.metalness = 0.05;
-        if (object.material.emissive) {
-          object.material.emissive.set('#0b2a2c');
-          object.material.emissiveIntensity = 0.5;
+        // Os olhos brilham: o GLB traz uma máscara de emissão só com os olhos
+        // pintados (o resto do corpo não emite nada).
+        if (object.material.emissiveMap) {
+          object.material.emissive.set('#ffffff');
+          object.material.emissiveIntensity = 3.5;
         }
         object.material.needsUpdate = true;
       });
