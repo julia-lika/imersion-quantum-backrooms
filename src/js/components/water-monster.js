@@ -34,12 +34,13 @@ AFRAME.registerComponent('water-monster', {
     this.model.setAttribute('gltf-model', '#water-monster-model');
     this.model.setAttribute('scale', `${this.data.scale} ${this.data.scale} ${this.data.scale}`);
     this.model.addEventListener('model-loaded', () => {
-      // O modelo veio sem normais: suaviza a malha. A textura original é quase
+      // As normais suaves já vêm no GLB (calculadas sem as costuras de UV;
+      // recalcular aqui deixaria riscos nas costuras). A textura original é quase
       // preta (média ~5%): clareia 4x e dá um brilho de pele molhada para o
       // rosto e os ombros terem forma, em vez de virar uma mancha preta.
       this.model.object3D.traverse((object) => {
         if (!object.isMesh) return;
-        object.geometry.computeVertexNormals();
+        if (!object.geometry.attributes.normal) object.geometry.computeVertexNormals();
         object.material.flatShading = false;
         object.material.color.setRGB(4, 4.4, 4.4);
         object.material.roughness = 0.28;
@@ -48,7 +49,7 @@ AFRAME.registerComponent('water-monster', {
         // pintados (o resto do corpo não emite nada).
         if (object.material.emissiveMap) {
           object.material.emissive.set('#ffffff');
-          object.material.emissiveIntensity = 3.5;
+          object.material.emissiveIntensity = 1.6;
         }
         object.material.needsUpdate = true;
       });
