@@ -9,6 +9,9 @@
     wall: '#050402',
     border: 'rgba(110, 100, 70, 0.35)',
     player: '#ffffff',
+    // Poolrooms: piscina funda e ponte por cima dos canais.
+    water: 'rgba(30, 105, 215, 0.9)',
+    bridge: 'rgba(150, 200, 245, 0.85)',
   };
 
   function mapComponent() {
@@ -48,8 +51,16 @@
         const region = regionOf(regions, x, z);
         ctx.fillStyle = solid ? COLORS.wall : region ? COLORS[region.bit].fill : COLORS.border;
         ctx.fillRect(x * cell, z * cell, cell + 0.5, cell + 0.5);
+        const key = `${x},${z}`;
+        if (window.quantumWorld?.water?.has(key) || window.quantumWorld?.bridges?.has(key)) {
+          ctx.fillStyle = window.quantumWorld.water.has(key) ? COLORS.water : COLORS.bridge;
+          ctx.fillRect(x * cell, z * cell, cell + 0.5, cell + 0.5);
+        }
       }
     }
+
+    const poolCaption = document.getElementById('qubit-board-pool');
+    if (poolCaption) poolCaption.hidden = !(window.quantumWorld?.water?.size || window.quantumWorld?.bridges?.size);
 
     const player = playerCell();
     const here = player ? regionOf(regions, Math.round(player.x), Math.round(player.z)) : null;
@@ -95,6 +106,7 @@
     const redraw = () => draw(canvas, caption);
     scene.addEventListener('maze-world-updated', () => setTimeout(redraw, 0));
     scene.addEventListener('maze-region-shifted', redraw);
+    scene.addEventListener('pool-water-updated', () => setTimeout(redraw, 0));
     // Posição do jogador: redesenha devagar, só com o painel visível.
     setInterval(() => {
       if (!document.getElementById('phase-telemetry')?.hidden) redraw();
