@@ -115,6 +115,8 @@ Created by Cenji.
 ## Water monster (Poolrooms)
 
 `models/water-monster.glb` is the monster model provided by the project owner
-(a textured bust, originally 18.8 MB with 670k triangles and a 4096 texture).
-It was reduced for the Quest with gltf-transform and meshoptimizer: 20k
-triangles and a 1024 JPEG texture, 444 KB. Normals are computed at load time.
+(a textured bust with painted eyes, originally 18.8 MB with 670k triangles and
+a 4096 texture). It was reduced for the Quest with gltf-transform and
+meshoptimizer: 24k triangles and a 2048 JPEG texture (kept larger so the eyes
+stay sharp), plus a small emissive mask with only the painted eyes so they
+glow in the dark (663 KB). Normals are computed at load time.

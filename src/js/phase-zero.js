@@ -21,7 +21,7 @@ import {
   tickSurvival,
   toggleVisor as toggleVisorState,
 } from './survival-state.js?v=20261127-campaign1';
-import { startPosition } from './maze-physics.js?v=20261201-giant2';
+import { startPosition } from './maze-physics.js?v=20261201-eyes1';
 import {
   AGENT_MESSAGE,
   CAMPAIGN,
@@ -29,7 +29,7 @@ import {
   isFinalFloor,
   isHardFloor,
 } from './campaign.js?v=20261127-2';
-import { mapTheme, normalizeMapId, themeForFloor } from './map-themes.js?v=20261201-giant2';
+import { mapTheme, normalizeMapId, themeForFloor } from './map-themes.js?v=20261201-eyes1';
 
 const initialBits = '010110101100';
 const GEAR_STORAGE_KEY = 'quantum-backrooms-gear-v1';
