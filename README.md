@@ -103,6 +103,11 @@ conexão.
   próprio; o serviço público do PeerJS só faz o pareamento pelo código. O
   operador é o host: gera as fases, roda a IA e manda o labirinto; o explorador
   manda posição, olhar, sanidade e mutes.
+- Se a rede bloquear a conexão direta (Wi-Fi da faculdade, isolamento de
+  clientes, NAT restrito), o jogo passa sozinho para o **plano B**: as mensagens
+  e a voz vão pelo próprio servidor de pareamento do PeerJS (WebSocket na porta
+  443), com um pouco mais de atraso. O status mostra "(PELO SERVIDOR)".
+  `?rede=relay` força o plano B e `?rede=direta` desliga.
 - Se o explorador não conectar, a tela diz onde parou. "Sala não encontrada"
   é código errado ou o operador saiu do jogo. "A conexão não fechou" é a rede: as duas
   pontas acham a sala, mas a rede (Wi-Fi da faculdade, isolamento de clientes,
