@@ -3,6 +3,7 @@
 // manda a posição 10 vezes por segundo e aplica o que o operador decide.
 import { createCoopLink, normalizeRoomCode, requestMicrophone } from './coop-net.js?v=20261202-relay2';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261202-duo1';
+import { STATION_Z, keepStations } from './coop-lobby.js?v=20261202-lobby1';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const POS_MS = 100;
@@ -96,6 +97,9 @@ function tidyLobby() {
     // Na sala do operador (chegada) somem as duas, como no lobby dele.
     if (arrival || /salto de fase/i.test(el.getAttribute('training-wall')?.floorText || '')) el.parentNode?.removeChild(el);
   });
+  // Sem mesas vazias: no lobby do explorador fica só a do visor; na sala do
+  // operador, só a do QPS (como no lobby dele).
+  keepStations(arrival ? [STATION_Z.qps] : [STATION_Z.visor]);
   const gone = arrival ? '[data-item="qlink"], [data-item="qps"], [data-item="visor"]' : '[data-item="qlink"], [data-item="qps"]';
   document.querySelectorAll(gone).forEach((el) => el.remove());
 }

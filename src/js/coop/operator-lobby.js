@@ -8,6 +8,7 @@ import { drawOperatorMap } from './operator-map.js?v=20261202-duo1';
 import { normalizeRoomCode } from './coop-net.js?v=20261202-relay2';
 import { COOP } from './coop-world.js?v=20261202-duo2';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261202-duo1';
+import { STATION_Z, keepStations } from './coop-lobby.js?v=20261202-lobby1';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const $ = (id) => document.getElementById(id);
@@ -303,10 +304,12 @@ AFRAME.registerComponent('operator-lobby', {
   hideWelcomeSign() {
     document.querySelectorAll('[terminal-panel]').forEach((el) => {
       const title = el.getAttribute('terminal-panel')?.title || '';
-      if (/FASE 0|ESTAÇÃO 1|ESTAÇÃO 2|PAREDE DE TREINO/.test(title)) el.object3D.visible = false;
+      if (/FASE 0|ESTAÇÃO 1|ESTAÇÃO 2|PAREDE DE TREINO|ENTIDADE/.test(title)) el.object3D.visible = false;
     });
     // As paredes de treino (salto de fase e visor) também não servem no duo.
     document.querySelectorAll('[training-wall]').forEach((el) => el.parentNode?.removeChild(el));
+    // Só a mesa do QPS fica (é ele que liga o mapa do explorador).
+    keepStations([STATION_Z.qps]);
     document.querySelectorAll('[data-item="qlink"], [data-item="visor"]').forEach((el) => el.remove());
   },
 
@@ -464,6 +467,18 @@ AFRAME.registerComponent('operator-lobby', {
         ? 'EXPLORADOR CONECTADO — ESPERANDO ELE ENTRAR NO JOGO'
         : 'O EXPLORADOR DIGITA ESTE CÓDIGO NA TELA INICIAL';
       wrap(ctx, waiting, 680).forEach((line, index) => ctx.fillText(line, 400, 520 + index * 38));
+    } else if (!window.quantumPlayer?.gear?.qps) {
+      // O QPS do operador é o que liga o mapa do explorador no telão.
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.9)';
+      ctx.fillRect(20, 20, mapSize, mapSize);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#39ff88';
+      ctx.font = 'bold 54px "Courier New", monospace';
+      ctx.fillText('SEM SINAL DO QPS', 400, 330);
+      ctx.font = '28px "Courier New", monospace';
+      ctx.fillStyle = '#d8bc75';
+      wrap(ctx, 'Pegue o QPS na mesa da ESTAÇÃO 3 (parede esquerda): ele liga o mapa do labirinto do explorador aqui e no seu pulso (M no desktop).', 680)
+        .forEach((line, index) => ctx.fillText(line, 400, 400 + index * 38));
     }
 
     // Painel lateral.
@@ -660,7 +675,47 @@ function downloadStudy() {
   download(`${base}.csv`, toCsv(study), 'text/csv');
 }
 
+// Mapa do QPS do operador (pulso direito no VR, M no desktop): mostra o
+// labirinto do EXPLORADOR, não o lobby do operador. qps-map.js chama isto.
+function drawExplorerQps(canvas) {
+  const ctx = canvas.getContext('2d');
+  const { width, height } = canvas;
+  const pad = 26;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = 'rgba(4, 12, 7, 0.93)';
+  ctx.fillRect(4, 4, width - 8, height - 8);
+  ctx.strokeStyle = 'rgba(57, 255, 136, 0.45)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(4, 4, width - 8, height - 8);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = '#39ff88';
+  ctx.font = 'bold 28px "Courier New", monospace';
+  ctx.fillText('QPS // EXPLORADOR', pad, pad);
+  ctx.font = '20px "Courier New", monospace';
+  ctx.fillStyle = 'rgba(57, 255, 136, 0.7)';
+  const state = host?.world?.state;
+  ctx.fillText(state ? phaseName(state.floor).toUpperCase() : 'SEM SALA', pad, pad + 36);
+  const size = width - pad * 2;
+  if (state) drawOperatorMap(ctx, state, { x: pad, y: pad + 72, size }, performance.now());
+  ctx.textBaseline = 'alphabetic';
+  if (!host?.playing()) {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
+    ctx.fillRect(pad, pad + 72, size, size);
+    ctx.fillStyle = '#d8bc75';
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 24px "Courier New", monospace';
+    ctx.fillText('ESPERANDO O EXPLORADOR', width / 2, pad + 72 + size / 2);
+    ctx.textAlign = 'left';
+  }
+  ctx.fillStyle = 'rgba(57, 255, 136, 0.7)';
+  ctx.font = '18px "Courier New", monospace';
+  ctx.fillText('violeta = parede em superposição (%)', pad, height - pad);
+}
+
 function bind() {
+  window.quantumOperatorQps = drawExplorerQps;
   $('coop-host')?.addEventListener('click', startOperator);
   const study = $('coop-study');
   study?.addEventListener('click', downloadStudy);

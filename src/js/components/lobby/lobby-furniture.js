@@ -60,7 +60,7 @@ AFRAME.registerComponent('lobby-furniture', {
     if (!root || this.built) return;
     this.built = true;
 
-    layout.forEach(({ piece, x, z, y = 0, rotation = 0, scale }) => {
+    layout.forEach(({ piece, x, z, y = 0, rotation = 0, scale, wall, cellZ }) => {
       const indices = FURNITURE_GROUPS[piece];
       if (!indices) return;
       const group = this.buildGroup(root, indices);
@@ -68,6 +68,8 @@ AFRAME.registerComponent('lobby-furniture', {
       if (scale) group.scale.multiply(new THREE.Vector3(...scale));
       group.position.set(x, y, z);
       group.rotation.y = THREE.MathUtils.degToRad(rotation);
+      // Mesas das estações de equipamento (o duo esconde as que ficam vazias).
+      if (wall === 'left' && piece === 'desk') group.userData.stationZ = cellZ;
       this.el.object3D.add(group);
     });
   },

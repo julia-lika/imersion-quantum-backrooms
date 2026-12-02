@@ -230,7 +230,7 @@ function checkDoorMeasurement() {
 // Único texto fixo do canto inferior (no lobby). As outras dicas somem em 20 s
 // e, no lobby, este texto volta no lugar delas.
 const SOLO_LOBBY_HINT = 'LOBBY DE TREINAMENTO — pegue os 3 instrumentos nas estações (Q-LINK, Visor Zeta e QPS) e leia a missão no computador da mesa';
-const OPERATOR_HINT = 'OPERADOR — o telão sobre o balcão mostra o andar do explorador e a IA. A VARREDURA fica no fundo do salão: corra até lá e aperte (E, clique ou encoste a mão no VR). O microfone liga e desliga no botão ao lado do telão (ou V)';
+const OPERATOR_HINT = 'OPERADOR — pegue o QPS na mesa da ESTAÇÃO 3 para ligar o mapa do explorador no telão. A VARREDURA fica no fundo do salão: corra até lá e aperte (E, clique ou encoste a mão no VR). O microfone liga e desliga no botão ao lado do telão (ou V)';
 const DUO_LOBBY_HINT = 'SEU LOBBY — há uma transmissão do operador no computador da mesa. Pegue o Visor Zeta e siga pela porta: são 5 fases até a sala dele';
 const DUO_ARRIVAL_HINT = 'SALA DO OPERADOR — você chegou com segurança. Procure o operador aqui no lobby';
 const lobbyHint = () => {
@@ -994,7 +994,9 @@ function bindGameEvents() {
       qps: 'QPS HABILITADO — mede tudo num raio de ~4 m e desenha o mapa (pulso direito ao rosto ou M)',
     }[gear];
     const missing = lobbyMissing();
-    if (coop()) setHint('VISOR ZETA NA MÃO — mãos nas laterais da cabeça (desktop: Z) liga; a energia aparece no Q-LINK. A porta amarela leva à FASE 1');
+    if (operatorMode() && gear === 'qps') setHint('QPS LIGADO — o telão e o seu pulso direito (desktop: M) mostram o labirinto do explorador');
+    else if (operatorMode()) setHint(OPERATOR_HINT);
+    else if (coop()) setHint('VISOR ZETA NA MÃO — mãos nas laterais da cabeça (desktop: Z) liga; a energia aparece no Q-LINK. A porta amarela leva à FASE 1');
     else setHint(missing.length ? `${next}. Falta: ${missing.join(', ')}` : `${next}. Tudo pronto: a porta amarela leva ao ANDAR 01 ${selectedMapText()}`);
     renderTelemetry();
   });

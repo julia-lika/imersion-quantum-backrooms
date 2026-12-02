@@ -195,6 +195,12 @@ AFRAME.registerComponent('qps-map', {
   },
 
   draw() {
+    // Duo, operador com o QPS: o mapa é o do labirinto do explorador (operator-lobby.js).
+    if (window.quantumCoop?.role === 'operator' && window.quantumPlayer?.hasQps && window.quantumOperatorQps) {
+      window.quantumOperatorQps(this.canvas);
+      this.texture.needsUpdate = true;
+      return;
+    }
     const ctx = this.canvas.getContext('2d');
     const { width, height } = this.canvas;
     const pad = 26;
@@ -222,7 +228,10 @@ AFRAME.registerComponent('qps-map', {
       ctx.fillText(coopExplorer ? 'SEM LEITURA' : 'SEM QPS', pad, height / 2 - 40);
       ctx.font = `18px ${MAP_MONO}`;
       ctx.fillStyle = MAP_DIM;
-      if (window.quantumCoop?.active) {
+      if (window.quantumCoop?.role === 'operator') {
+        ctx.fillText('Pegue o QPS na ESTAÇÃO 3: ele', pad, height / 2);
+        ctx.fillText('mostra o mapa do explorador.', pad, height / 2 + 28);
+      } else if (window.quantumCoop?.active) {
         ctx.fillText('Ligue o Visor Zeta: ele mede', pad, height / 2);
         ctx.fillText('ao seu redor (gasta energia).', pad, height / 2 + 28);
       } else {
