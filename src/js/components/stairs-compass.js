@@ -42,7 +42,9 @@ AFRAME.registerComponent('stairs-compass', {
     const shared = window.quantumPlayer;
     // No lobby, a seta só aparece depois de ler o caderno, e nunca com o painel aberto.
     const lobbyHidden = shared?.floor === 0 && (!shared.briefingRead || shared.briefingOpen);
-    const visible = Boolean(this.stairsEl) && shared?.active !== false && !lobbyHidden;
+    // Duo: o explorador não tem seta; quem guia até a porta é a voz do operador.
+    const coopExplorer = window.quantumCoop?.active && window.quantumCoop.role === 'explorer';
+    const visible = Boolean(this.stairsEl) && shared?.active !== false && !lobbyHidden && !coopExplorer;
     this.arrow.visible = visible;
     if (!visible) return;
 

@@ -1,7 +1,7 @@
 // Modo cooperativo, lado do EXPLORADOR (VR ou desktop). Liga a tela inicial ao
 // operador: digita o código da sala, conecta, liga a voz e, dentro do jogo,
 // manda a posição 10 vezes por segundo e aplica o que o operador decide.
-import { createCoopLink, normalizeRoomCode, requestMicrophone } from './coop-net.js?v=20261126-5';
+import { createCoopLink, normalizeRoomCode, requestMicrophone } from './coop-net.js?v=20261202-relay2';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261202-duo1';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
@@ -91,6 +91,10 @@ function tidyLobby() {
     const keep = !arrival && /ESTAÇÃO 2/.test(title);
     if (/FASE 0|ESTAÇÃO|PAREDE DE TREINO|ENTIDADE|SAÍDA/.test(title) && !keep) el.object3D.visible = false;
   });
+  // No duo não há salto de fase: a parede de treino dele sai do lobby.
+  document.querySelectorAll('[training-wall]').forEach((el) => {
+    if (/salto de fase/i.test(el.getAttribute('training-wall')?.floorText || '')) el.parentNode?.removeChild(el);
+  });
   const gone = arrival ? '[data-item="qlink"], [data-item="qps"], [data-item="visor"]' : '[data-item="qlink"], [data-item="qps"]';
   document.querySelectorAll(gone).forEach((el) => el.remove());
 }
@@ -163,7 +167,7 @@ function handleMessage(message) {
       showQuantum(message);
       if (game()?.started()) game().enterCoopFloor(message);
       if (!game()?.started()) {
-        setStatus(`CONECTADO À SALA ${link.code} — ANDAR ${String(message.floor).padStart(2, '0')} PRONTO. DESKTOP: CLIQUE EM ENTRAR (OU APERTE ENTER) E ANDE COM WASD E O MOUSE. VR: APONTE PARA ENTRAR NO MENU DO HEADSET`);
+        setStatus(`CONECTADO À SALA ${link.code}${link.relay ? " (PELO SERVIDOR)" : ""} — ANDAR ${String(message.floor).padStart(2, '0')} PRONTO. DESKTOP: CLIQUE EM ENTRAR (OU APERTE ENTER) E ANDE COM WASD E O MOUSE. VR: APONTE PARA ENTRAR NO MENU DO HEADSET`);
         $('coop-enter').hidden = false;
         $('coop-enter').focus();
       }
@@ -223,7 +227,8 @@ async function connect() {
   $('continue-game').hidden = true;
   link.on('status', setStatus);
   link.on('open', () => {
-    setStatus(`CONECTADO À SALA ${code} — ESPERANDO O ANDAR`);
+    setStatus(`CONECTADO À SALA ${code}${link.relay ? ' (PELO SERVIDOR)' : ''} — ESPERANDO O ANDAR`);
+    window.quantumCoop.relay = Boolean(link.relay);
     link.send({ t: 'hello', vr: inVr() });
     // A voz pede o microfone: o clique em CONECTAR já conta como gesto do usuário.
     link.startVoice();

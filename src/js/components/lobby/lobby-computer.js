@@ -123,13 +123,38 @@ AFRAME.registerComponent('lobby-computer', {
     this.el.appendChild(ring);
   },
 
+  // Duo: no lobby do explorador o computador é o canal com o operador.
+  story() {
+    const coop = window.quantumCoop;
+    if (!coop?.active || coop.role !== 'explorer') return 'solo';
+    return coop.kind === 'arrival' ? 'arrival' : 'duo';
+  },
+
   drawScreen() {
+    const story = this.story();
+    const screens = {
+      solo: {
+        title: 'DIVISÃO Q',
+        subtitle: 'ESTAÇÃO 0',
+        body: this.open
+          ? 'ARQUIVO 0 ABERTO\nLendo relatório...'
+          : 'ARQUIVO 0 // CONFIDENCIAL\nAGENTE M. VIDAL\n\n1 MENSAGEM NÃO LIDA',
+      },
+      duo: {
+        title: 'CANAL SEGURO',
+        subtitle: 'OPERADOR',
+        body: this.open
+          ? 'TRANSMISSÃO ABERTA\nSinal instável...'
+          : 'SINAL FRACO ▂▃▁▂\nORIGEM: 5 NÍVEIS ABAIXO\n\n1 TRANSMISSÃO DO OPERADOR',
+      },
+      arrival: {
+        title: 'CANAL SEGURO',
+        subtitle: 'OPERADOR',
+        body: this.open ? 'TRANSMISSÃO ENCERRADA' : 'SINAL FORTE ▆▇█▇\nORIGEM: ESTA SALA\n\n1 TRANSMISSÃO DO OPERADOR',
+      },
+    };
     window.drawTerminal(this.screenCanvas, {
-      title: 'DIVISÃO Q',
-      subtitle: 'ESTAÇÃO 0',
-      body: this.open
-        ? 'ARQUIVO 0 ABERTO\nLendo relatório...'
-        : 'ARQUIVO 0 // CONFIDENCIAL\nAGENTE M. VIDAL\n\n1 MENSAGEM NÃO LIDA',
+      ...screens[story],
       footer: this.open ? '> CLIQUE PARA FECHAR' : '> CLIQUE OU APERTE E',
       fontSize: 28,
       blink: true,
@@ -139,7 +164,8 @@ AFRAME.registerComponent('lobby-computer', {
 
   buildMessage() {
     this.message = document.createElement('a-entity');
-    this.message.setAttribute('terminal-panel', {
+    this.messageStory = 'solo';
+    this.soloMessage = {
       title: 'ARQUIVO 0 // CONFIDENCIAL',
       subtitle: 'DIVISÃO Q',
       body: [
@@ -156,10 +182,48 @@ AFRAME.registerComponent('lobby-computer', {
       height: 0.95,
       fontSize: 30,
       blink: false,
-    });
+    };
+    this.message.setAttribute('terminal-panel', this.soloMessage);
     this.message.setAttribute('visible', false);
     this.message.setAttribute('position', '0 0.75 0');
     this.el.appendChild(this.message);
+  },
+
+  // Texto do painel conforme a história (solo, lobby do explorador no duo, chegada).
+  messageFor(story) {
+    if (story === 'duo') {
+      return {
+        title: 'TRANSMISSÃO // CANAL SEGURO',
+        subtitle: 'OPERADOR',
+        body: [
+          'Se você está lendo isto, conseguiu entrar. Não temos muito tempo.',
+          '',
+          'Estou numa sala segura, cinco níveis abaixo de você. Daqui eu vejo o labirinto inteiro; você não. E ele está aprendendo com você: mede cada passo e muda as paredes para te encurralar.',
+          '',
+          'Quando uma parede tremer em roxo, ela ainda não decidiu o que é. Quando colapsar, pode virar parede ou passagem.',
+          '',
+          'Pegue o Visor Zeta na mesa, escute a minha voz e não pare. Atravesse as cinco portas e venha até mim. Eu te espero aqui.',
+        ].join('\\n'),
+        footer: '> TOQUE OU CLIQUE NO COMPUTADOR PARA FECHAR',
+        width: 1.35,
+        height: 1.15,
+        fontSize: 26,
+        blink: false,
+      };
+    }
+    if (story === 'arrival') {
+      return {
+        title: 'TRANSMISSÃO // CANAL SEGURO',
+        subtitle: 'OPERADOR',
+        body: 'Você conseguiu.\\n\\nO sinal agora vem desta sala. Tire os olhos da tela e olhe em volta: eu estou aqui.',
+        footer: '> TOQUE OU CLIQUE NO COMPUTADOR PARA FECHAR',
+        width: 1.3,
+        height: 0.8,
+        fontSize: 30,
+        blink: false,
+      };
+    }
+    return this.soloMessage;
   },
 
   toggle() {
@@ -167,6 +231,13 @@ AFRAME.registerComponent('lobby-computer', {
     if (now - this.lastToggle < 800) return;
     this.lastToggle = now;
     this.open = !this.open;
+    if (this.open) {
+      const story = this.story();
+      if (story !== this.messageStory) {
+        this.messageStory = story;
+        this.message.setAttribute('terminal-panel', this.messageFor(story));
+      }
+    }
     this.message.object3D.visible = this.open;
     this.ring.object3D.visible = !this.open;
     this.drawScreen();

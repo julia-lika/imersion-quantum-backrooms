@@ -144,6 +144,128 @@ const ICE_LABELS = {
   closed: 'fechada',
 };
 
+// Plano B quando a rede não deixa a conexão direta (WebRTC) fechar: as
+// mensagens do jogo e a voz passam pelo próprio servidor de pareamento do
+// PeerJS (WebSocket em 443, o mesmo caminho que já funcionou para achar a sala).
+// O servidor só repassa mensagens de um aparelho para o outro; o tipo CANDIDATE
+// sem connectionId é ignorado pelo PeerJS, então não atrapalha o resto.
+// ?rede=relay força o plano B (testes); ?rede=direta desliga.
+export const RELAY_AFTER_MS = 9000;
+const RELAY_HELLO_MS = 2500;
+const RELAY_PING_MS = 3000;
+const RELAY_SILENCE_MS = 15000;
+const RELAY_TYPE = 'CANDIDATE';
+
+function networkMode() {
+  const value = new URLSearchParams(location.search).get('rede');
+  return value === 'relay' || value === 'direta' ? value : 'auto';
+}
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+function base64ToBytes(text) {
+  const binary = atob(text);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+// Voz pelo plano B: o microfone é gravado em pedaços de 250 ms (Opus) e o
+// outro lado toca em sequência com MediaSource. Atraso de ~0,5–1 s.
+function relayVoice(audio, events) {
+  let recorder = null;
+  let seq = 0;
+  let source = null;
+  let buffer = null;
+  let queue = [];
+
+  function stopPlayback() {
+    queue = [];
+    buffer = null;
+    if (source) {
+      try {
+        if (source.readyState === 'open') source.endOfStream();
+      } catch {
+        // já fechado
+      }
+    }
+    source = null;
+  }
+
+  function pump() {
+    if (!buffer || buffer.updating || !queue.length) return;
+    try {
+      buffer.appendBuffer(queue.shift());
+    } catch {
+      queue = [];
+      return;
+    }
+    // Não deixa o atraso crescer: pula para perto do fim do que já chegou.
+    const ranges = buffer.buffered;
+    if (ranges.length) {
+      const end = ranges.end(ranges.length - 1);
+      if (end - audio.currentTime > 1.6) audio.currentTime = Math.max(0, end - 0.35);
+    }
+  }
+
+  return {
+    supported: typeof MediaRecorder === 'function' && typeof MediaSource === 'function',
+    start(stream, send) {
+      this.stop();
+      if (!stream || !this.supported) return false;
+      const mime = ['audio/webm;codecs=opus', 'audio/webm'].find((type) => MediaRecorder.isTypeSupported(type));
+      if (!mime) return false;
+      seq = 0;
+      recorder = new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 24000 });
+      recorder.ondataavailable = async (event) => {
+        if (!event.data?.size || !recorder) return;
+        send({ mime, seq: seq++, chunk: await blobToBase64(event.data) });
+      };
+      recorder.start(250);
+      return true;
+    },
+    stop() {
+      if (recorder && recorder.state !== 'inactive') recorder.stop();
+      recorder = null;
+    },
+    receive({ mime, seq: index, chunk }) {
+      if (!this.supported || !chunk) return;
+      // seq 0 traz o cabeçalho: (re)começa a reprodução.
+      if (index === 0) stopPlayback();
+      if (!source) {
+        if (index !== 0 || !MediaSource.isTypeSupported(mime)) return;
+        source = new MediaSource();
+        const current = source;
+        audio.srcObject = null;
+        audio.src = URL.createObjectURL(current);
+        current.addEventListener('sourceopen', () => {
+          if (source !== current || current.readyState !== 'open') return;
+          try {
+            buffer = current.addSourceBuffer(mime);
+          } catch {
+            return;
+          }
+          buffer.mode = 'sequence';
+          buffer.addEventListener('updateend', pump);
+          pump();
+        }, { once: true });
+        audio.play().catch(() => events.emit('voice', { state: 'blocked', reason: 'clique na página para liberar o áudio' }));
+        events.emit('voice', { state: 'on', relay: true });
+      }
+      queue.push(base64ToBytes(chunk));
+      pump();
+    },
+    reset: stopPlayback,
+  };
+}
+
 function peerLink(link, events) {
   if (typeof window.Peer !== 'function') {
     window.setTimeout(() => events.emit('error', 'PeerJS não carregou (sem internet?)'), 0);
@@ -167,6 +289,14 @@ function peerLink(link, events) {
   let extended = false;
   const audio = new Audio();
   audio.autoplay = true;
+  const mode = networkMode();
+  const voice = relayVoice(audio, events);
+  let relayPeer = null;
+  let relayHello = null;
+  let relayPing = null;
+  let relayHeard = 0;
+  let relayAt = null;
+  link.relay = false;
 
   // Mostra em que pé está a negociação WebRTC (ajuda a saber se o problema é
   // o código da sala ou a rede).
@@ -187,7 +317,9 @@ function peerLink(link, events) {
             ? `EXPLORADOR TENTANDO CONECTAR — ${ICE_LABELS[state] || state}`
             : `CHAMANDO A SALA — ${ICE_LABELS[state] || state}`);
         }
-        if (state === 'failed' && !link.connected) {
+        if (state === 'failed' && !link.connected && link.role === 'guest' && mode !== 'direta') {
+          tryRelay();
+        } else if (state === 'failed' && !link.connected && link.role === 'guest') {
           fail('nenhuma rota entre os aparelhos (a rede bloqueou a conexão direta). Tente os dois no mesmo Wi-Fi, ou o PC no roteador do celular');
         }
       };
@@ -200,6 +332,8 @@ function peerLink(link, events) {
   function fail(reason) {
     window.clearTimeout(timeout);
     timeout = null;
+    window.clearInterval(relayHello);
+    relayHello = null;
     if (connection && !link.connected) {
       const stale = connection;
       connection = null;
@@ -208,13 +342,112 @@ function peerLink(link, events) {
     events.emit('error', reason);
   }
 
+  function relaySend(kind, data) {
+    if (!relayPeer) return;
+    peer.socket?.send({ type: RELAY_TYPE, dst: relayPeer, payload: { qbRelay: kind, data } });
+  }
+
+  function startRelay(other) {
+    // Novo explorador (página recarregada = outro id) também conta como conexão nova.
+    const fresh = !link.relay || !link.connected || relayPeer !== other;
+    relayPeer = other;
+    relayHeard = performance.now();
+    window.clearInterval(relayHello);
+    relayHello = null;
+    window.clearTimeout(timeout);
+    timeout = null;
+    // A tentativa direta para de vez: tudo passa pelo servidor.
+    if (connection) {
+      const stale = connection;
+      connection = null;
+      stale.close();
+    }
+    link.relay = true;
+    link.connected = true;
+    window.clearInterval(relayPing);
+    relayPing = window.setInterval(() => {
+      relaySend('ping');
+      if (performance.now() - relayHeard > RELAY_SILENCE_MS && link.connected) {
+        link.connected = false;
+        voice.stop();
+        voice.reset();
+        events.emit('close');
+      }
+    }, RELAY_PING_MS);
+    if (fresh) {
+      events.emit('status', 'CONECTADO PELO SERVIDOR (a rede bloqueou a conexão direta; pode haver um pouco de atraso)');
+      events.emit('open');
+      // Voz pelo servidor (o explorador liga ao receber 'open'; o operador já começa).
+      if (link.role === 'host') startRelayVoice();
+    }
+  }
+
+  async function startRelayVoice() {
+    if (!voice.supported) {
+      events.emit('voice', { state: 'off', reason: 'este navegador não toca voz pelo servidor' });
+      return false;
+    }
+    let stream;
+    try {
+      stream = await microphone();
+    } catch {
+      events.emit('voice', { state: 'no-mic', reason: 'microfone negado: você ouve, mas não fala' });
+      return false;
+    }
+    return voice.start(stream, (data) => relaySend('voice', data));
+  }
+
+  // O explorador pede o plano B: manda 'hello' até o operador responder.
+  function tryRelay() {
+    if (link.role !== 'guest' || link.connected || relayHello || mode === 'direta') return;
+    relayAt = performance.now();
+    events.emit('status', 'A REDE BLOQUEOU A CONEXÃO DIRETA — tentando pelo servidor de pareamento...');
+    relayPeer = hostId;
+    const hello = () => relaySend('hello');
+    hello();
+    relayHello = window.setInterval(hello, RELAY_HELLO_MS);
+  }
+
+  function onRelayMessage(message) {
+    const kind = message?.payload?.qbRelay;
+    if (!kind || message.type !== RELAY_TYPE) return;
+    if (link.role === 'host' && kind === 'hello') {
+      startRelay(message.src);
+      relaySend('welcome');
+      return;
+    }
+    if (message.src !== relayPeer) return;
+    relayHeard = performance.now();
+    if (kind === 'welcome' && link.role === 'guest') {
+      startRelay(message.src);
+      return;
+    }
+    if (!link.relay) return;
+    if (kind === 'data') events.emit('message', message.payload.data);
+    else if (kind === 'voice') voice.receive(message.payload.data || {});
+    else if (kind === 'bye' && link.connected) {
+      link.connected = false;
+      voice.stop();
+      voice.reset();
+      events.emit('close');
+    }
+  }
+  peer.socket?.on('message', onRelayMessage);
+
   function attach(conn) {
     if (connection && connection !== conn) connection.close();
     connection = conn;
     watchIce(conn);
     conn.on('open', () => {
+      if (link.relay && link.role === 'guest') {
+        // Já está no plano B: fica nele (trocar no meio confunde a voz).
+        conn.close();
+        return;
+      }
       window.clearTimeout(timeout);
       timeout = null;
+      window.clearInterval(relayHello);
+      relayHello = null;
       link.connected = true;
       events.emit('open');
     });
@@ -252,6 +485,12 @@ function peerLink(link, events) {
   if (link.role === 'guest') {
     const onTimeout = () => {
       if (link.connected) return;
+      // A sala respondeu mas a rota direta não fechou: plano B pelo servidor.
+      if (peer.open && mode !== 'direta' && !relayAt) {
+        tryRelay();
+        timeout = window.setTimeout(onTimeout, CONNECT_TIMEOUT_MS);
+        return;
+      }
       // Ainda negociando a rota (às vezes o TURN demora): espera mais 20 s, uma vez.
       if (iceState === 'checking' && !extended) {
         extended = true;
@@ -260,8 +499,9 @@ function peerLink(link, events) {
         return;
       }
       let reason = 'o servidor de pareamento não respondeu em 20 s (sem internet ou bloqueado nesta rede)';
-      if (peer.open && (!iceState || iceState === 'new')) {
-        reason = 'o operador não respondeu: confira se ele clicou em SER O OPERADOR e está com a sala aberta, e recarregue as duas páginas (Ctrl+Shift+R)';
+      if (peer.open && relayAt) {
+        // Nem a conexão direta nem o plano B: o 'hello' pelo servidor ficou sem resposta.
+        reason = 'o operador não respondeu (nem pela conexão direta, nem pelo servidor). Confira se ele clicou em SER O OPERADOR com o mesmo código e recarregue as duas páginas (Ctrl+Shift+R)';
       } else if (peer.open) {
         reason = 'a sala respondeu, mas a rede não deixou a conexão fechar (Wi-Fi bloqueando WebRTC). Tente os dois no mesmo Wi-Fi ou o PC no roteador do celular. No mesmo navegador, use duas abas com ?transporte=local';
       }
@@ -274,10 +514,36 @@ function peerLink(link, events) {
     events.emit('status', link.role === 'host' ? 'SALA ABERTA — ESPERANDO O EXPLORADOR' : 'PROCURANDO A SALA');
     // JSON puro: as mensagens já são objetos simples; evita o empacotamento
     // binário, que dá problema em alguns navegadores.
-    if (link.role === 'guest' && !connection) attach(peer.connect(hostId, { reliable: true, serialization: 'json' }));
+    if (link.role !== 'guest' || link.connected) return;
+    if (mode === 'relay') {
+      tryRelay();
+      return;
+    }
+    if (!connection) attach(peer.connect(hostId, { reliable: true, serialization: 'json' }));
+    // Não espera os 20 s inteiros: se em ~9 s a negociação nem começou (ou já
+    // falhou), tenta o plano B. Negociando ainda, espera o tempo normal.
+    if (mode !== 'direta') {
+      window.setTimeout(() => {
+        if (!link.connected && !['checking', 'connected', 'completed'].includes(iceState)) tryRelay();
+      }, RELAY_AFTER_MS);
+    }
   });
   peer.on('connection', (conn) => {
-    if (link.role === 'host') attach(conn);
+    if (link.role !== 'host') return;
+    // Já no plano B com o explorador respondendo: fica nele (o explorador também fica).
+    if (link.relay && link.connected && performance.now() - relayHeard < RELAY_SILENCE_MS) {
+      conn.on('open', () => conn.close());
+      return;
+    }
+    // Explorador voltou pela conexão direta: ela substitui o plano B.
+    conn.on('open', () => {
+      if (!link.relay) return;
+      link.relay = false;
+      relayPeer = null;
+      window.clearInterval(relayPing);
+      voice.stop();
+    });
+    attach(conn);
   });
   // O operador atende a chamada de voz do explorador com o próprio microfone.
   peer.on('call', async (incoming) => {
@@ -299,7 +565,8 @@ function peerLink(link, events) {
   peer.on('disconnected', () => peer.reconnect?.());
 
   link.send = (payload) => {
-    if (connection?.open) connection.send(payload);
+    if (link.relay) relaySend('data', payload);
+    else if (connection?.open) connection.send(payload);
   };
   // O explorador liga para o operador (o operador atende em peer.on('call')).
   link.startVoice = async () => {
@@ -310,6 +577,7 @@ function peerLink(link, events) {
       events.emit('voice', { state: 'no-mic', reason: 'microfone negado' });
       return false;
     }
+    if (link.relay) return voice.start(stream, (data) => relaySend('voice', data));
     if (link.role === 'guest') playRemote(peer.call(hostId, stream));
     return true;
   };
@@ -318,6 +586,10 @@ function peerLink(link, events) {
   };
   link.close = () => {
     window.clearTimeout(timeout);
+    window.clearInterval(relayHello);
+    window.clearInterval(relayPing);
+    if (link.relay) relaySend('bye');
+    voice.stop();
     call?.close();
     connection?.close();
     peer.destroy();

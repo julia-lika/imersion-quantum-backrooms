@@ -5,7 +5,7 @@
 // (operator-lobby.js) lê o estado daqui.
 import { COOP, createCoopWorld } from './coop-world.js?v=20261202-duo2';
 import { createAgent, seededRandom } from './coop-rl.js?v=20261202-duo2';
-import { createCoopLink, randomRoomCode, requestMicrophone } from './coop-net.js?v=20261126-5';
+import { createCoopLink, randomRoomCode, requestMicrophone } from './coop-net.js?v=20261202-relay2';
 
 const TICK_MS = 200;
 const OP_POS_MS = 200;
@@ -238,9 +238,10 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
     const link = host.link;
     link.on('status', (text) => { host.status = text; });
     link.on('open', () => {
-      host.status = 'EXPLORADOR CONECTADO';
-      log('Explorador conectado');
-      record('connected', {});
+      host.relay = Boolean(link.relay);
+      host.status = link.relay ? 'EXPLORADOR CONECTADO (PELO SERVIDOR: A REDE BLOQUEOU A CONEXÃO DIRETA)' : 'EXPLORADOR CONECTADO';
+      log(link.relay ? 'Explorador conectado pelo servidor' : 'Explorador conectado');
+      record('connected', { relay: Boolean(link.relay) });
       sendFloor('start');
     });
     link.on('close', () => {

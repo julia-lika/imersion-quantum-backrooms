@@ -231,7 +231,13 @@ function checkDoorMeasurement() {
 // e, no lobby, este texto volta no lugar delas.
 const SOLO_LOBBY_HINT = 'LOBBY DE TREINAMENTO — pegue os 3 instrumentos nas estações (Q-LINK, Visor Zeta e QPS) e leia a missão no computador da mesa';
 const OPERATOR_HINT = 'OPERADOR — o telão sobre o balcão mostra o andar do explorador e a IA. A VARREDURA fica no fundo do salão: corra até lá e aperte (E, clique ou encoste a mão no VR). O microfone liga e desliga no botão ao lado do telão (ou V)';
-const lobbyHint = () => (operatorMode() ? OPERATOR_HINT : SOLO_LOBBY_HINT);
+const DUO_LOBBY_HINT = 'SEU LOBBY — há uma transmissão do operador no computador da mesa. Pegue o Visor Zeta e siga pela porta: são 5 fases até a sala dele';
+const DUO_ARRIVAL_HINT = 'SALA DO OPERADOR — você chegou com segurança. Procure o operador aqui no lobby';
+const lobbyHint = () => {
+  if (operatorMode()) return OPERATOR_HINT;
+  if (coop()) return coop().kind === 'arrival' ? DUO_ARRIVAL_HINT : DUO_LOBBY_HINT;
+  return SOLO_LOBBY_HINT;
+};
 
 function setHint(message, persistent = false) {
   // Objeto (não string): o texto pode conter ";" sem quebrar o atributo.
@@ -994,6 +1000,12 @@ function bindGameEvents() {
   });
   scene.addEventListener('visor-toggle-request', toggleVisor);
   scene.addEventListener('lobby-briefing-opened', () => {
+    if (coop()) {
+      setHint(coop().kind === 'arrival'
+        ? 'TRANSMISSÃO ENCERRADA — o operador está aqui com você'
+        : 'TRANSMISSÃO RECEBIDA — chegue à sala do operador, 5 fases abaixo. Escute a voz dele');
+      return;
+    }
     if (window.quantumPlayer.missionRead) return;
     setMissionRead(true);
     const missing = lobbyMissing();
