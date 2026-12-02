@@ -1085,11 +1085,14 @@ function beginCoopGame() {
   // No duo o andar não é quântico: some o painel da string medida.
   document.getElementById('hud').hidden = true;
   const pending = coop().floor;
-  if (pending) enterCoopFloor({ ...pending, reason: 'join' });
-  window.quantumPlayer.active = isActive();
+  try {
+    if (pending) enterCoopFloor({ ...pending, reason: 'join' });
+  } finally {
+    window.quantumPlayer.active = isActive();
+  }
   setHint(elements['backrooms-scene'].is('vr-mode')
     ? 'MODO COOPERATIVO — você não tem mapa. O operador vê o andar inteiro e sabe onde as paredes vão fechar: ouça e responda'
-    : 'MODO COOPERATIVO — WASD anda (Shift corre), arraste o mouse para olhar, H abre o Q-LINK, X é o Salto de Fase, V muta o microfone. Sem mapa: ouça o operador');
+    : 'EXPLORADOR NO DESKTOP — WASD ou setas andam (Shift corre), arraste o mouse para olhar, H abre o Q-LINK, X é o Salto de Fase, V muta o microfone. Sem mapa: ouça o operador');
   syncAtmosphere();
   renderTelemetry();
 }
@@ -1149,7 +1152,13 @@ function enterCoopFloor(message) {
   document.body.classList.add(className);
   elements['backrooms-scene'].emit('screen-effect', { type: 'fade', color: '#000000', duration });
   window.setTimeout(() => {
-    apply();
+    try {
+      apply();
+    } finally {
+      // Mesmo se algo falhar ao montar o andar, o explorador não fica travado.
+      transitioning = false;
+      window.quantumPlayer.active = isActive();
+    }
     document.body.classList.remove(className);
     setHint(sanity
       ? 'VOCÊ SE PERDEU — de volta ao ANDAR 01. O operador já tem o mapa novo'

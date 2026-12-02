@@ -62,7 +62,11 @@ function handleMessage(message) {
     case 'floor':
       window.quantumCoop.floor = message;
       if (game()?.started()) game().enterCoopFloor(message);
-      setStatus(`CONECTADO À SALA ${link.code} — ANDAR ${String(message.floor).padStart(2, '0')} PRONTO. CLIQUE (OU, NO VR, APONTE) EM ENTRAR COMO EXPLORADOR`);
+      if (!game()?.started()) {
+        setStatus(`CONECTADO À SALA ${link.code} — ANDAR ${String(message.floor).padStart(2, '0')} PRONTO. DESKTOP: CLIQUE EM ENTRAR (OU APERTE ENTER) E ANDE COM WASD E O MOUSE. VR: APONTE PARA ENTRAR NO MENU DO HEADSET`);
+        $('coop-enter').hidden = false;
+        $('coop-enter').focus();
+      }
       $('start-game').textContent = 'ENTRAR COMO EXPLORADOR';
       break;
     case 'world':
@@ -154,7 +158,30 @@ function toggleMute() {
   if (voice) voice.textContent = coop.muted ? 'VOZ: MICROFONE MUDO' : 'VOZ: MICROFONE ABERTO';
 }
 
+// Entrar no jogo: some o botão extra e tira o foco de qualquer campo da tela
+// inicial, senão as teclas (WASD, H, X...) iriam para o campo do código.
+function enterGame() {
+  $('coop-enter').hidden = true;
+  document.activeElement?.blur?.();
+  $('start-game').click();
+}
+
 function bind() {
+  $('coop-enter').addEventListener('click', enterGame);
+  $('start-game').addEventListener('click', () => {
+    $('coop-enter').hidden = true;
+    document.activeElement?.blur?.();
+  });
+  // Teclas de jogo com o menu ainda aberto: avisa que falta entrar.
+  document.addEventListener('keydown', (event) => {
+    if (!window.quantumCoop?.active || window.quantumCoop.role !== 'explorer' || !window.quantumCoop.floor) return;
+    if ($('start-screen').hidden || event.target instanceof HTMLInputElement) return;
+    if (!['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyH', 'KeyX'].includes(event.code)) return;
+    setStatus('VOCÊ AINDA ESTÁ NO MENU — clique em ENTRAR COMO EXPLORADOR (ou aperte Enter) para começar a andar');
+    $('coop-enter').hidden = false;
+    $('coop-enter').focus();
+  });
+  // Enter no campo do código conecta; depois que o andar chegou, Enter entra.
   document.addEventListener('keydown', (event) => {
     if (event.code !== 'KeyV' || event.repeat || !window.quantumCoop?.active) return;
     if (event.target instanceof HTMLInputElement) return;
@@ -168,7 +195,9 @@ function bind() {
   });
   $('coop-connect').addEventListener('click', connect);
   $('coop-code').addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') connect();
+    if (event.key !== 'Enter') return;
+    if (window.quantumCoop?.active && window.quantumCoop.floor && link?.connected) enterGame();
+    else connect();
   });
   const room = normalizeRoomCode(new URLSearchParams(location.search).get('sala'));
   if (room.length === 4) {
