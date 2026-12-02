@@ -2,6 +2,7 @@
 // operador: digita o código da sala, conecta, liga a voz e, dentro do jogo,
 // manda a posição 10 vezes por segundo e aplica o que o operador decide.
 import { createCoopLink, normalizeRoomCode, requestMicrophone } from './coop-net.js?v=20261126-5';
+import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261202-duo1';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const POS_MS = 100;
@@ -9,6 +10,101 @@ const $ = (id) => document.getElementById(id);
 
 let link = null;
 let posTimer = null;
+let sanity = 100;
+let operatorAvatar = null;
+
+function scene() {
+  return document.querySelector('a-scene');
+}
+
+function inVr() {
+  return Boolean(scene()?.is('vr-mode'));
+}
+
+// ---------- paredes em superposição (o explorador as vê tremeluzindo) ----------
+AFRAME.registerComponent('coop-quantum-cells', {
+  init() {
+    // setCells pode chegar antes do init (mensagem antes de a entidade carregar).
+    this.boxes = this.boxes || [];
+    this.cells = this.cells || [];
+  },
+  setCells(cells) {
+    this.boxes = this.boxes || [];
+    const world = window.quantumWorld;
+    this.cells = world ? cells : [];
+    while (this.boxes.length < this.cells.length) {
+      const box = document.createElement('a-box');
+      box.setAttribute('material', 'color: #c45cff; emissive: #8a2be2; emissiveIntensity: 0.6; transparent: true; opacity: 0.3; depthWrite: false');
+      this.el.appendChild(box);
+      this.boxes.push(box);
+    }
+    this.boxes.forEach((box, index) => {
+      const cell = this.cells[index];
+      box.object3D.visible = Boolean(cell);
+      if (!cell) return;
+      const size = world.cellSize * 0.96;
+      box.setAttribute('width', size);
+      box.setAttribute('depth', size);
+      box.setAttribute('height', 2.6);
+      box.object3D.position.set(world.origin + cell.x * world.cellSize, 1.3, world.origin + cell.z * world.cellSize);
+    });
+  },
+  tick(time) {
+    this.boxes.forEach((box, index) => {
+      if (!box.object3D.visible) return;
+      const mesh = box.getObject3D('mesh');
+      if (!mesh) return;
+      const p = this.cells[index]?.p ?? 0.5;
+      // Pisca como se estivesse e não estivesse ali (mais forte = mais chance de parede).
+      const flicker = 0.5 + 0.5 * Math.sin(time / 90 + index * 1.7) * Math.sin(time / 37 + index);
+      mesh.material.opacity = 0.08 + flicker * 0.35 * (0.4 + p);
+    });
+  },
+});
+
+function quantumLayer() {
+  let el = document.getElementById('coop-quantum');
+  if (!el) {
+    el = document.createElement('a-entity');
+    el.id = 'coop-quantum';
+    el.setAttribute('coop-quantum-cells', '');
+    scene().appendChild(el);
+  }
+  return el;
+}
+
+function showQuantum(message) {
+  const layer = quantumLayer();
+  const apply = () => layer.components['coop-quantum-cells']?.setCells(message.kind === 'phase' ? (message.quantum || []) : []);
+  if (layer.components['coop-quantum-cells']) apply();
+  else layer.addEventListener('loaded', apply, { once: true });
+}
+
+// ---------- lobby do explorador e sala do operador ----------
+// O lobby do explorador não tem nada além do Visor Zeta (e a mesa dele).
+function tidyLobby() {
+  const coop = window.quantumCoop;
+  if (!coop?.active || coop.role !== 'explorer' || window.quantumPlayer?.floor !== 0) return;
+  const arrival = coop.kind === 'arrival';
+  document.querySelectorAll('[terminal-panel]').forEach((el) => {
+    const title = el.getAttribute('terminal-panel')?.title || '';
+    const keep = !arrival && /ESTAÇÃO 2/.test(title);
+    if (/FASE 0|ESTAÇÃO|PAREDE DE TREINO|ENTIDADE|SAÍDA/.test(title) && !keep) el.object3D.visible = false;
+  });
+  const gone = arrival ? '[data-item="qlink"], [data-item="qps"], [data-item="visor"]' : '[data-item="qlink"], [data-item="qps"]';
+  document.querySelectorAll(gone).forEach((el) => el.remove());
+}
+
+function updateOperatorAvatar(pose) {
+  const coop = window.quantumCoop;
+  if (!operatorAvatar) {
+    operatorAvatar = createAvatar('#39ff88');
+    scene().appendChild(operatorAvatar);
+  }
+  const show = coop?.kind === 'arrival' && window.quantumPlayer?.floor === 0;
+  operatorAvatar.object3D.visible = Boolean(show && pose);
+  if (show && pose) placeAvatar(operatorAvatar, window.quantumWorld, pose);
+}
 
 function loadPeerJs() {
   if (typeof window.Peer === 'function' || new URLSearchParams(location.search).get('transporte') === 'local') {
@@ -50,8 +146,11 @@ function sendPosition() {
     z: (head.z - world.origin) / world.cellSize,
     dirX: forward.x,
     dirZ: forward.z,
-    active: Boolean(window.quantumPlayer?.active) && window.quantumPlayer?.floor > 0,
+    active: Boolean(window.quantumPlayer?.active) && window.quantumCoop?.phase != null,
     floor: window.quantumPlayer?.floor ?? 0,
+    phase: window.quantumCoop?.phase,
+    sanity,
+    vr: inVr(),
     ghost,
   });
 }
@@ -61,6 +160,7 @@ function handleMessage(message) {
   switch (message.t) {
     case 'floor':
       window.quantumCoop.floor = message;
+      showQuantum(message);
       if (game()?.started()) game().enterCoopFloor(message);
       if (!game()?.started()) {
         setStatus(`CONECTADO À SALA ${link.code} — ANDAR ${String(message.floor).padStart(2, '0')} PRONTO. DESKTOP: CLIQUE EM ENTRAR (OU APERTE ENTER) E ANDE COM WASD E O MOUSE. VR: APONTE PARA ENTRAR NO MENU DO HEADSET`);
@@ -72,6 +172,7 @@ function handleMessage(message) {
     case 'world':
       window.quantumCoop.floor = { ...window.quantumCoop.floor, ...message, t: 'floor' };
       game()?.applyCoopWorld(message);
+      showQuantum(message);
       (message.fx || []).forEach((kind) => game()?.coopEffect(kind));
       break;
     case 'door':
@@ -80,6 +181,9 @@ function handleMessage(message) {
       break;
     case 'fx':
       game()?.coopEffect(message.kind);
+      break;
+    case 'op':
+      updateOperatorAvatar(message);
       break;
     default:
       break;
@@ -120,7 +224,7 @@ async function connect() {
   link.on('status', setStatus);
   link.on('open', () => {
     setStatus(`CONECTADO À SALA ${code} — ESPERANDO O ANDAR`);
-    link.send({ t: 'hello' });
+    link.send({ t: 'hello', vr: inVr() });
     // A voz pede o microfone: o clique em CONECTAR já conta como gesto do usuário.
     link.startVoice();
     window.clearInterval(posTimer);
@@ -167,6 +271,11 @@ function enterGame() {
 }
 
 function bind() {
+  scene()?.addEventListener('survival-updated', ({ detail }) => {
+    if (Number.isFinite(detail?.sanity)) sanity = detail.sanity;
+  });
+  scene()?.addEventListener('maze-world-updated', () => window.setTimeout(tidyLobby, 0));
+  window.setInterval(tidyLobby, 1000);
   $('coop-enter').addEventListener('click', enterGame);
   $('start-game').addEventListener('click', () => {
     $('coop-enter').hidden = true;

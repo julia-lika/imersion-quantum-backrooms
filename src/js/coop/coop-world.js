@@ -1,27 +1,37 @@
-// Modo duo (cooperativo assimétrico): o estado do mundo que o OPERADOR
-// (desktop, host) controla e manda para o EXPLORADOR (VR ou desktop).
+// Modo duo (cooperativo assimétrico): o estado do mundo que o OPERADOR (host)
+// controla e manda para o EXPLORADOR (VR ou desktop).
 //
-// No modo solo o labirinto é quântico (bitstring medido, decoerência, porta em
-// superposição). No duo não: quem mexe nas paredes é uma IA ADVERSÁRIA. Ela
-// acompanha o explorador, calcula o caminho mais curto dele até a porta e fecha
-// um trecho desse caminho para forçar desvios. De vez em quando tenta
-// encurralar: fecha um anel de paredes em volta dele. O operador vê cada jogada
-// com alguns segundos de antecedência (o explorador não vê) e joga contra a IA:
-// tira o explorador do caminho, ou gasta a VARREDURA, que cancela a próxima
-// jogada e desfaz a jaula. Preso, o explorador também sai com o Salto de Fase.
+// História: o explorador sai do lobby dele (FASE 0, só com o Visor Zeta para
+// pegar), atravessa 5 FASES e chega à SALA DO OPERADOR. Em cada fase o
+// labirinto o encurrala: uma IA com aprendizado por reforço (coop-rl.js)
+// escolhe as jogadas, e cada jogada é QUÂNTICA: as paredes ficam em
+// superposição (às vezes entre dois lugares) e colapsam pela regra de Born em
+// parede ou passagem. O operador vê as jogadas antes e pode gastar a VARREDURA,
+// que mede antes da hora (colapsa em passagem) e desfaz a jaula. Sempre sobra
+// um caminho até a porta e as jaulas se desfazem sozinhas: é invasivo, mas
+// nunca impossível.
 //
-// Nada aqui toca no DOM: o mesmo código roda no console do operador e nos
-// testes (node --test).
-import { generateQuantumMap } from '../map-generator.js';
+// Nada aqui toca no DOM: o mesmo código roda no operador e nos testes.
+import { generateLobbyMap, generateQuantumMap } from '../map-generator.js';
+import { RL_ACTIONS, createAgent, rlReward, rlState } from './coop-rl.js?v=20261202-duo2';
 import { pickFloorCells } from '../maze-physics.js';
 import { distanceToSector } from '../decoherence.js';
 import { listRegions } from '../qubit-regions.js';
 
 export const COOP = {
-  // Primeira jogada da IA depois que o explorador entra no andar.
-  firstMoveMs: 20000,
-  moveMinGapMs: 15000,
-  moveMaxGapMs: 24000,
+  // Fases do labirinto (depois da última vem a sala do operador).
+  phases: 5,
+  // Primeira jogada da IA depois que o explorador entra na fase.
+  firstMoveMs: 15000,
+  // Intervalo entre jogadas: começa folgado e aperta a cada fase.
+  moveMinGapMs: 22000,
+  moveGapStepMs: 2500,
+  moveGapSpreadMs: 7000,
+  // Jaula: some sozinha depois deste tempo (o explorador do duo não tem Salto de Fase).
+  cageLifeMs: 14000,
+  // Tempo esperado por fase (s): base + por fase. Passar muito disso faz a IA aliviar.
+  targetBaseSeconds: 90,
+  targetPerPhaseSeconds: 30,
   // Aviso (só para o operador) antes de a IA fechar um corredor.
   blockWarnMs: 6000,
   // Aviso antes de um cerco (jaula em volta do explorador).
@@ -92,13 +102,13 @@ export function shortestPath(maze, from, to) {
 // A IA escolhe onde cortar: um ponto do caminho entre cutMinSteps e cutMaxSteps
 // à frente, fechado de parede a parede na perpendicular. Só vale um corte que
 // ainda deixa outro caminho até a porta (a IA força desvio, não tranca o andar).
-export function planBlock(maze, from, door, { protectedCells = [] } = {}) {
+export function planBlock(maze, from, door, { protectedCells = [], band = [COOP.cutMinSteps, COOP.cutMaxSteps], all = false } = {}) {
   const path = shortestPath(maze, from, door);
-  if (!path || path.length < COOP.cutMinSteps + 3) return null;
+  if (!path || path.length < band[0] + 3) return all ? [] : null;
   const banned = new Set(protectedCells.map((cell) => key(cell.x, cell.z)));
-  const last = Math.min(COOP.cutMaxSteps, path.length - 3);
+  const last = Math.min(band[1], path.length - 3);
   const options = [];
-  for (let step = COOP.cutMinSteps; step <= last; step += 1) {
+  for (let step = band[0]; step <= last; step += 1) {
     const cell = path[step];
     const next = path[step + 1];
     const along = { x: next.x - cell.x, z: next.z - cell.z };
@@ -122,17 +132,33 @@ export function planBlock(maze, from, door, { protectedCells = [] } = {}) {
     options.push({ cells, step, detour: detour.length - path.length, width: cells.length });
   }
   options.sort((a, b) => (b.detour - b.width) - (a.detour - a.width));
-  return options[0] || null;
+  return all ? options : options[0] || null;
+}
+
+// Caminho até a porta quando várias paredes entram juntas (as duas opções de
+// uma superposição, por exemplo): só vale se ainda houver saída.
+function stillOpen(maze, cells, from, door) {
+  const test = maze.map((row) => [...row]);
+  cells.forEach((c) => { test[c.z][c.x] = '#'; });
+  return Boolean(shortestPath(test, from, door));
+}
+
+export function phaseKind(floor) {
+  if (floor <= 0) return 'lobby';
+  if (floor > COOP.phases) return 'arrival';
+  return 'phase';
 }
 
 export function createCoopWorld({
   drawBits = () => '010110101100',
   random = Math.random,
   now = 0,
-  floor = 1,
+  floor = 0,
+  agent = createAgent({ random }),
 } = {}) {
   const world = {
-    floor: 1,
+    floor: 0,
+    kind: 'lobby',
     bitstring: '',
     maze: [],
     size: 0,
@@ -144,6 +170,7 @@ export function createCoopWorld({
     measured: true,
     explorer: null,
     ghost: null,
+    sanity: 100,
     pending: [],
     aiWalls: [],
     cage: null,
@@ -151,6 +178,12 @@ export function createCoopWorld({
     nextMoveAt: now + COOP.firstMoveMs,
     lastScanAt: -Infinity,
     lastNow: now,
+    phaseStartAt: null,
+    pathLength: null,
+    bestPath: null,
+    progressAt: now,
+    lastDecision: null,
+    stats: null,
     version: 0,
   };
 
@@ -159,24 +192,35 @@ export function createCoopWorld({
   }
 
   function gap() {
-    return COOP.moveMinGapMs + random() * (COOP.moveMaxGapMs - COOP.moveMinGapMs);
+    const phase = Math.max(1, world.floor);
+    const min = Math.max(9000, COOP.moveMinGapMs - COOP.moveGapStepMs * (phase - 1));
+    return min + random() * COOP.moveGapSpreadMs;
+  }
+
+  function targetSeconds() {
+    return COOP.targetBaseSeconds + COOP.targetPerPhaseSeconds * Math.max(1, world.floor);
+  }
+
+  function freshStats() {
+    return { moves: 0, collapses: { wall: 0, passage: 0 }, cages: 0, scans: 0, dodged: 0, rewards: 0 };
   }
 
   function loadFloor(nextFloor, bits, at) {
-    const map = generateQuantumMap(bits);
+    const kind = phaseKind(nextFloor);
+    const map = kind === 'phase' ? generateQuantumMap(bits) : generateLobbyMap();
     world.floor = nextFloor;
+    world.kind = kind;
     world.bitstring = map.bitstring;
+    // No lobby o 'F' (móveis) e a parede de treino contam como parede para a IA.
     world.maze = map.maze.map((row) => [...row]);
     world.size = world.maze.length;
-    // Sem paredes em superposição: isso é do modo solo (quântico).
     world.superposed = new Map();
     world.regions = listRegions(world.size).map((region) => ({ ...region, label: regionLabel(region) }));
-    world.doorCandidates = map.doorCandidates || [];
-    world.itemCells = pickFloorCells(map.maze, map.bitstring, 3, [
-      { x: 1, z: 1 }, { x: 2, z: 1 }, { x: 1, z: 2 }, map.stairs,
-    ]).slice(1);
-    // A porta já começa definida: o operador sabe onde ela está.
-    world.door = Math.floor(random() * Math.max(1, world.doorCandidates.length));
+    world.doorCandidates = kind === 'phase' ? (map.doorCandidates || []) : [map.stairs];
+    world.itemCells = kind === 'phase'
+      ? pickFloorCells(map.maze, map.bitstring, 3, [{ x: 1, z: 1 }, { x: 2, z: 1 }, { x: 1, z: 2 }, map.stairs]).slice(1)
+      : [];
+    world.door = kind === 'phase' ? Math.floor(random() * Math.max(1, world.doorCandidates.length)) : 0;
     world.measured = true;
     world.pending = [];
     world.aiWalls = [];
@@ -184,6 +228,12 @@ export function createCoopWorld({
     world.moves = 0;
     world.nextMoveAt = at + COOP.firstMoveMs;
     world.lastScanAt = -Infinity;
+    world.phaseStartAt = null;
+    world.pathLength = null;
+    world.bestPath = null;
+    world.progressAt = at;
+    world.lastDecision = null;
+    world.stats = freshStats();
     bump();
   }
 
@@ -220,8 +270,32 @@ export function createCoopWorld({
     return nearestRegion(world.regions, cell.x, cell.z)?.label || '?';
   }
 
-  // Jaula 3x3 em volta do explorador: o anel a 2 células vira parede (1 célula
-  // de espessura, dá para atravessar com o Salto de Fase).
+  function pathNow() {
+    const here = explorerCell();
+    const door = doorCell();
+    if (!here || !door) return null;
+    return shortestPath(world.maze, here, door)?.length ?? null;
+  }
+
+  function stuckSeconds(at) {
+    return (at - world.progressAt) / 1000;
+  }
+
+  function phaseSeconds(at) {
+    return world.phaseStartAt == null ? 0 : (at - world.phaseStartAt) / 1000;
+  }
+
+  function currentState(at) {
+    return rlState({
+      phase: world.floor,
+      pathLength: world.pathLength,
+      phaseSeconds: phaseSeconds(at),
+      targetSeconds: targetSeconds(),
+      stuckSeconds: stuckSeconds(at),
+    });
+  }
+
+  // Jaula 3x3 em volta do explorador: o anel a 2 células vira parede.
   function buildCage(center) {
     const door = doorCell();
     const cells = [];
@@ -256,71 +330,177 @@ export function createCoopWorld({
     return true;
   }
 
-  // Próxima jogada da IA: cerco (de tempos em tempos) ou corte no caminho.
-  function planMove(at, events) {
+  // Jogadas possíveis agora (índices de RL_ACTIONS) e o plano de cada uma.
+  function options(at) {
     const here = explorerCell();
     const door = doorCell();
-    if (!here || !door) return;
-    world.moves += 1;
-    const cage = world.moves % COOP.cageEvery === 0;
-    if (cage) {
-      world.pending.push({ kind: 'cage', label: labelAt(here), at: at + COOP.cageWarnMs, since: at });
-      events.push({ type: 'warn', kind: 'cage', label: labelAt(here), ms: COOP.cageWarnMs });
-      return;
-    }
-    const plan = planBlock(world.maze, here, door, { protectedCells: protectedCells() });
-    if (!plan) {
-      world.nextMoveAt = at + 4000;
-      return;
-    }
-    const label = labelAt(plan.cells[0]);
-    world.pending.push({ kind: 'block', label, cells: plan.cells, at: at + COOP.blockWarnMs, since: at });
-    events.push({ type: 'warn', kind: 'block', label, ms: COOP.blockWarnMs, detour: plan.detour });
+    const plans = new Map();
+    const allowed = [0];
+    if (!here || !door) return { allowed, plans };
+    // Misericórdia: travado há muito tempo ou sanidade baixa, a IA só espera.
+    if (stuckSeconds(at) > 60 || world.sanity < 25) return { allowed, plans };
+    const maxWalls = Math.min(3, world.floor);
+    RL_ACTIONS.forEach((action, index) => {
+      if (!action.band) return;
+      if (world.aiWalls.length >= maxWalls) return;
+      const found = planBlock(world.maze, here, door, { protectedCells: protectedCells(), band: action.band, all: true });
+      if (!found.length) return;
+      if (action.split) {
+        const second = found.find((option) => option.step !== found[0].step &&
+          !option.cells.some((c) => found[0].cells.some((d) => d.x === c.x && d.z === c.z)) &&
+          stillOpen(world.maze, [...found[0].cells, ...option.cells], here, door));
+        if (!second) return;
+        plans.set(index, [found[0], second]);
+      } else {
+        plans.set(index, [found[0]]);
+      }
+      allowed.push(index);
+    });
+    const cageIndex = RL_ACTIONS.findIndex((action) => action.id === 'cage');
+    if (world.floor >= 2 && world.sanity > 40 && world.stats.cages < world.floor) allowed.push(cageIndex);
+    return { allowed, plans };
   }
 
+  // Próxima jogada: a IA aprende com a anterior e escolhe outra.
+  function planMove(at, events) {
+    const here = explorerCell();
+    if (!here || !doorCell()) return;
+    const state = currentState(at);
+    const last = world.lastDecision;
+    if (last) {
+      const reward = rlReward({
+        pathBefore: last.pathBefore,
+        pathAfter: world.pathLength,
+        collapsedOnPath: last.collapsedOnPath,
+        caged: last.caged,
+        stuckSeconds: stuckSeconds(at),
+        sanity: world.sanity,
+        phaseSeconds: phaseSeconds(at),
+        targetSeconds: targetSeconds(),
+      });
+      const value = agent.learn(last.state, last.action, reward, state);
+      world.stats.rewards += reward;
+      events.push({ type: 'learned', action: RL_ACTIONS[last.action].id, state: last.state, reward, value });
+    }
+    const { allowed, plans } = options(at);
+    const action = agent.choose(state, allowed);
+    const def = RL_ACTIONS[action];
+    world.lastDecision = { state, action, pathBefore: world.pathLength, collapsedOnPath: false, caged: false };
+    world.moves += 1;
+    world.stats.moves += 1;
+    events.push({ type: 'decision', action: def.id, state, allowed: allowed.map((i) => RL_ACTIONS[i].id) });
+    if (def.id === 'wait') {
+      world.nextMoveAt = at + gap() / 2;
+      return;
+    }
+    if (def.id === 'cage') {
+      world.pending.push({ kind: 'cage', action: def.id, p: def.p, label: labelAt(here), at: at + COOP.cageWarnMs, since: at, options: [], cells: [] });
+      events.push({ type: 'warn', kind: 'cage', label: labelAt(here), ms: COOP.cageWarnMs, p: def.p });
+      bump();
+      return;
+    }
+    const chosen = plans.get(action);
+    const share = def.split ? def.p / chosen.length : def.p;
+    const opts = chosen.map((plan) => ({ cells: plan.cells, p: share, label: labelAt(plan.cells[0]), detour: plan.detour }));
+    const label = opts.map((o) => o.label).join(' ou ');
+    world.pending.push({
+      kind: 'block', action: def.id, label, options: opts, cells: opts.flatMap((o) => o.cells), at: at + COOP.blockWarnMs, since: at,
+    });
+    events.push({ type: 'warn', kind: 'block', label, ms: COOP.blockWarnMs, split: Boolean(def.split), p: def.p });
+    bump();
+  }
+
+  // Colapso (regra de Born): a superposição vira parede num dos lugares ou passagem.
   function resolve(item, at, events) {
+    const roll = random();
     if (item.kind === 'cage') {
-      // O cerco pega onde o explorador estiver agora: a IA o segue.
+      if (roll >= item.p) {
+        world.stats.collapses.passage += 1;
+        events.push({ type: 'collapsed', kind: 'cage', outcome: 'passage', label: item.label, p: item.p, roll });
+        bump();
+        return;
+      }
       const center = explorerCell();
       world.cage = { cells: buildCage(center), center, since: at, outsideSince: null };
+      world.stats.cages += 1;
+      world.stats.collapses.wall += 1;
+      if (world.lastDecision) world.lastDecision.caged = true;
+      events.push({ type: 'collapsed', kind: 'cage', outcome: 'wall', label: labelAt(center), p: item.p, roll });
       events.push({ type: 'trapped', label: labelAt(center) });
       return;
     }
-    // Corte: não fecha em cima do explorador. Se ele já passou, a IA erra.
-    const cells = item.cells.filter((cell) => world.maze[cell.z][cell.x] === '.');
-    if (!cells.length || nearExplorer(cells, 0)) {
-      events.push({ type: 'dodged', label: item.label });
+    let acc = 0;
+    const picked = item.options.find((option) => {
+      acc += option.p;
+      return roll < acc;
+    });
+    if (!picked) {
+      world.stats.collapses.passage += 1;
+      events.push({ type: 'collapsed', kind: 'block', outcome: 'passage', label: item.label, p: acc, roll });
+      bump();
       return;
     }
+    // Não fecha em cima do explorador e nunca tranca o caminho até a porta.
+    const cells = picked.cells.filter((cell) => world.maze[cell.z][cell.x] === '.');
+    const here = explorerCell();
+    if (!cells.length || nearExplorer(cells, 0) || (here && !stillOpen(world.maze, cells, here, doorCell()))) {
+      world.stats.dodged += 1;
+      events.push({ type: 'dodged', label: picked.label });
+      bump();
+      return;
+    }
+    const before = pathNow();
     const placed = cells.map(({ x, z }) => ({ x, z, prev: '.', value: '#' }));
     placed.forEach(({ x, z }) => { world.maze[z][x] = '#'; });
-    world.aiWalls.push({ cells: placed, until: at + COOP.wallLifeMs, label: item.label });
+    world.aiWalls.push({ cells: placed, until: at + COOP.wallLifeMs, label: picked.label });
+    world.stats.collapses.wall += 1;
+    const after = pathNow();
+    if (world.lastDecision && after != null && before != null && after > before) world.lastDecision.collapsedOnPath = true;
     bump();
-    events.push({ type: 'blocked', label: item.label, cells: placed.length });
+    events.push({ type: 'collapsed', kind: 'block', outcome: 'wall', label: picked.label, p: picked.p, roll, of: item.options.length });
+    events.push({ type: 'blocked', label: picked.label, cells: placed.length });
   }
 
-  loadFloor(floor, drawBits(floor) || '010110101100', now);
+  loadFloor(floor, phaseKind(floor) === 'phase' ? (drawBits(floor) || '010110101100') : '000000000000', now);
 
   const api = {
     get state() {
       return world;
     },
 
-    setExplorer(explorer, ghost = null) {
-      world.explorer = explorer;
-      world.ghost = ghost;
+    get agent() {
+      return agent;
     },
 
-    // O explorador entrou (ou voltou) no andar: a IA espera um pouco antes de agir.
+    setExplorer(explorer, ghost = null, extra = {}) {
+      world.explorer = explorer;
+      world.ghost = ghost;
+      if (Number.isFinite(extra.sanity)) world.sanity = extra.sanity;
+    },
+
+    // O explorador entrou (ou voltou) na fase: a IA espera um pouco antes de agir.
     startClock(at) {
       world.pending = [];
+      if (world.phaseStartAt == null) world.phaseStartAt = at;
+      world.progressAt = at;
       if (!world.cage) world.nextMoveAt = at + COOP.firstMoveMs;
+    },
+
+    phaseSeconds(at) {
+      return phaseSeconds(at);
     },
 
     update(at) {
       world.lastNow = at;
       const events = [];
-      if (!world.explorer) return events;
+      if (!world.explorer || world.kind !== 'phase') return events;
+
+      // Progresso: o caminho até a porta encurtou?
+      world.pathLength = pathNow();
+      if (world.pathLength != null && (world.bestPath == null || world.pathLength < world.bestPath)) {
+        world.bestPath = world.pathLength;
+        world.progressAt = at;
+      }
 
       world.pending.filter((item) => item.at <= at).forEach((item) => {
         world.pending = world.pending.filter((other) => other !== item);
@@ -339,9 +519,14 @@ export function createCoopWorld({
       if (world.cage) {
         const here = explorerCell();
         const out = Math.max(Math.abs(here.x - world.cage.center.x), Math.abs(here.z - world.cage.center.z)) >= 2;
-        if (!out) world.cage.outsideSince = null;
-        else if (world.cage.outsideSince == null) world.cage.outsideSince = at;
-        else if (at - world.cage.outsideSince >= COOP.escapeReleaseMs) {
+        if (at - world.cage.since >= COOP.cageLifeMs) {
+          releaseCage();
+          events.push({ type: 'released', reason: 'timeout' });
+        } else if (!out) {
+          world.cage.outsideSince = null;
+        } else if (world.cage.outsideSince == null) {
+          world.cage.outsideSince = at;
+        } else if (at - world.cage.outsideSince >= COOP.escapeReleaseMs) {
           releaseCage();
           events.push({ type: 'released', reason: 'escaped' });
         }
@@ -355,13 +540,16 @@ export function createCoopWorld({
       return Math.max(0, COOP.scanCooldownMs - (at - world.lastScanAt));
     },
 
-    // VARREDURA do operador: cancela a próxima jogada da IA e desfaz a jaula.
+    // VARREDURA do operador: mede antes da hora (tudo colapsa em passagem) e
+    // desfaz a jaula.
     scan(at) {
       const events = [];
-      if (!world.explorer || api.scanCooldown(at) > 0) return { ok: false, events };
+      if (!world.explorer || world.kind !== 'phase' || api.scanCooldown(at) > 0) return { ok: false, events };
       world.lastScanAt = at;
       world.lastNow = at;
+      world.stats.scans += 1;
       world.pending.forEach((item) => events.push({ type: 'cancelled', kind: item.kind, label: item.label }));
+      if (world.pending.length) bump();
       world.pending = [];
       if (releaseCage()) events.push({ type: 'released', reason: 'scan' });
       world.nextMoveAt = Math.max(world.nextMoveAt, at + gap());
@@ -371,22 +559,28 @@ export function createCoopWorld({
 
     nextFloor(at) {
       const door = doorCell();
-      if (!door || !world.explorer) return false;
+      if (world.kind === 'arrival' || !door || !world.explorer) return false;
       if (Math.hypot(world.explorer.x - door.x, world.explorer.z - door.z) > COOP.stairsRadius) return false;
-      loadFloor(world.floor + 1, drawBits(world.floor + 1) || '010110101100', at);
+      const next = world.floor + 1;
+      loadFloor(next, phaseKind(next) === 'phase' ? (drawBits(next) || '010110101100') : '000000000000', at);
       world.explorer = null;
       return true;
     },
 
+    // Sanidade zerada: volta ao começo da fase atual (mesmo labirinto).
     restart(at) {
-      loadFloor(1, drawBits(1) || '010110101100', at);
+      const bits = world.bitstring;
+      loadFloor(world.floor, bits, at);
       world.explorer = null;
     },
 
-    // O labirinto inteiro (23 x 23 caracteres) vai a cada mudança.
+    // O labirinto inteiro (23 x 23 caracteres) vai a cada mudança. `quantum`:
+    // células em superposição (o explorador as vê tremeluzindo).
     snapshot() {
       return {
         floor: world.floor,
+        kind: world.kind,
+        phases: COOP.phases,
         bits: world.bitstring,
         maze: world.maze.map((row) => row.join('')),
         superposed: [],
@@ -394,6 +588,7 @@ export function createCoopWorld({
         door: world.door,
         doorBits: null,
         caged: Boolean(world.cage),
+        quantum: world.pending.flatMap((item) => item.options.flatMap((option) => option.cells.map((c) => ({ x: c.x, z: c.z, p: option.p })))),
         version: world.version,
       };
     },

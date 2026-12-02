@@ -1,14 +1,19 @@
 // Gestos com as mãos:
-// - pinça na testa: liga/desliga o Zeta Visor;
+// - as duas mãos nas laterais da cabeça (como quem baixa um óculos): liga/desliga o Zeta Visor;
 // - mãos sobre os olhos: protege da exposição ao fantasma;
 // - duas palmas empurrando a parede: phase shift;
 // - pinça perto de um item: pega o QPS ou a Água de Amêndoa (beber = levar à boca);
 // - estender a mão até um item também pega: o QPS é coletado e a garrafa fica na mão.
-const BROW_OFFSET = new THREE.Vector3(0, 0.09, -0.06);
+// Têmporas: as palmas ficam nas laterais da cabeça, na altura dos olhos ou um
+// pouco acima, sem cobrir os olhos (que é o gesto de se proteger).
+const TEMPLE_OFFSET = { left: new THREE.Vector3(-0.13, 0.03, 0), right: new THREE.Vector3(0.13, 0.03, 0) };
+const TEMPLE_RADIUS = 0.13;
+// A palma precisa estar de fato ao lado (|x| mínimo), não na frente do rosto.
+const TEMPLE_MIN_SIDE = 0.07;
+const VISOR_HOLD_SECONDS = 0.35;
 const EYES_OFFSET = new THREE.Vector3(0, 0, -0.08);
 const MOUTH_OFFSET = new THREE.Vector3(0, -0.09, -0.07);
 // O ponto rastreado é o centro da palma, não a ponta dos dedos.
-const BROW_RADIUS = 0.18;
 const EYES_RADIUS = 0.15;
 const MOUTH_RADIUS = 0.16;
 const PHASE_HOLD_SECONDS = 1.1;
@@ -37,6 +42,9 @@ AFRAME.registerComponent('hand-gestures', {
     this.phaseCharge = 0;
     this.phaseCooldown = 0;
     this.eyesCovered = false;
+    this.visorHold = 0;
+    // Depois de ligar/desligar, as mãos precisam sair da cabeça antes de repetir.
+    this.visorArmed = true;
     this.headLocal = new THREE.Vector3();
     this.inverseHead = new THREE.Quaternion();
     this.itemWorld = new THREE.Vector3();
@@ -80,11 +88,6 @@ AFRAME.registerComponent('hand-gestures', {
   handlePinch(side) {
     const hand = this.tracker?.hands[side];
     if (!hand?.tracked) return;
-
-    if (this.distanceToFace(side, BROW_OFFSET) < BROW_RADIUS) {
-      this.el.sceneEl.emit('visor-toggle-request', { source: `${side}-hand` });
-      return;
-    }
 
     if (this.held[side]) return;
     const item = window.quantumPlayer?.active && this.findNearestItem(hand.world, GRAB_RADIUS);
@@ -180,6 +183,31 @@ AFRAME.registerComponent('hand-gestures', {
     this.updateHeldItems();
     this.touchCollectItems();
     this.updatePhasePress(dt, bothTracked);
+    this.updateVisorGesture(dt, bothTracked);
+  },
+
+  // As duas mãos nas laterais da cabeça por um instante: liga/desliga o visor.
+  handsOnTemples() {
+    return ['left', 'right'].every((side) => {
+      const distance = this.distanceToFace(side, TEMPLE_OFFSET[side]);
+      const sideways = side === 'left' ? -this.headLocal.x : this.headLocal.x;
+      return distance < TEMPLE_RADIUS && sideways > TEMPLE_MIN_SIDE;
+    });
+  },
+
+  updateVisorGesture(dt, bothTracked) {
+    const onTemples = bothTracked && !this.eyesCovered && this.handsOnTemples();
+    if (!onTemples) {
+      this.visorHold = 0;
+      this.visorArmed = true;
+      return;
+    }
+    if (!this.visorArmed) return;
+    this.visorHold += dt;
+    if (this.visorHold < VISOR_HOLD_SECONDS) return;
+    this.visorHold = 0;
+    this.visorArmed = false;
+    this.el.sceneEl.emit('visor-toggle-request', { source: 'hands' });
   },
 
   // Reserva para a pinça: tocar um item com a mão também o pega. Evita depender

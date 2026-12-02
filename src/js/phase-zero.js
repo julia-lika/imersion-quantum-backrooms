@@ -82,6 +82,8 @@ const coop = () => (window.quantumCoop?.active && window.quantumCoop.role === 'e
 const operatorMode = () => Boolean(window.quantumCoop?.active && window.quantumCoop.role === 'operator');
 let coopRequest = false;
 let coopBlocks = 0;
+// Duo: sanidade perdida por segundo dentro de uma jaula da IA.
+const COOP_CAGE_DRAIN = 1.6;
 const SURVIVAL_TICK_MS = 100;
 // Névoa escura de base (o index.html define a cor); sobe com a loucura.
 const FOG_BASE_DENSITY = 0.085;
@@ -602,7 +604,7 @@ function toggleVisor() {
   if (!isActive()) return;
   if (!window.quantumPlayer.gear.visor) {
     setHint(coop()
-      ? 'NO COOPERATIVO VOCÊ SÓ TEM O Q-LINK — o operador enxerga por você'
+      ? 'SEM VISOR ZETA — os óculos ficam numa mesa do seu lobby (FASE 0)'
       : 'SEM VISOR ZETA — pegue os óculos na ESTAÇÃO 2 do lobby');
     return;
   }
@@ -622,16 +624,27 @@ function toggleVisor() {
   renderTelemetry();
   setHint(survival.visor
     ? 'VISOR ZETA ATIVO — paredes roxas oscilam; atravesse quando estiverem abertas'
-    : 'VISOR ZETA DESLIGADO — pinça na testa (ou Z) liga de novo');
+    : 'VISOR ZETA DESLIGADO — mãos nas laterais da cabeça (ou Z) liga de novo');
+  coop()?.send({ t: 'visor', on: survival.visor, energy: Math.round(survival.energy) });
 }
+
+const NO_PHASE_IN_DUO = 'NO DUO VOCÊ NÃO TEM O SALTO DE FASE — peça uma varredura ao operador ou espere a jaula sumir';
 
 function requestPhaseShift() {
   if (!isActive()) return;
+  if (coop()) {
+    setHint(NO_PHASE_IN_DUO);
+    return;
+  }
   elements['backrooms-scene'].emit('phase-shift-request', { source: 'keyboard' });
 }
 
 function resolvePhaseShift({ detail }) {
   if (!isActive()) return;
+  if (coop()) {
+    setHint(NO_PHASE_IN_DUO);
+    return;
+  }
 
   const attempt = attemptPhaseShift(survival, game.current.sanity);
   if (!attempt.allowed) {
@@ -673,12 +686,17 @@ function transitionToNextFloor() {
     window.setTimeout(() => document.querySelector('[floor-transition]')?.components['floor-transition']?.reset(), 2500);
     return;
   }
-  // Cooperativo: o operador confere a porta e manda o próximo andar.
+  // Cooperativo: o operador confere a porta e manda a próxima fase.
   if (coop()) {
+    if (coop().kind === 'arrival') {
+      setHint('VOCÊ CHEGOU À SALA DO OPERADOR — missão cumprida');
+      window.setTimeout(() => document.querySelector('[floor-transition]')?.components['floor-transition']?.reset(), 2500);
+      return;
+    }
     if (!game.current.measured || coopRequest || transitioning) return;
     coopRequest = true;
     coop().send({ t: 'stairs' });
-    setHint('NA PORTA — esperando o operador abrir o próximo andar');
+    setHint('NA PORTA — passando para a próxima fase');
     window.setTimeout(() => {
       coopRequest = false;
       document.querySelector('[floor-transition]')?.components['floor-transition']?.reset();
@@ -793,6 +811,11 @@ function updateSurvival() {
 
   setVisor(result.state);
   setSanity(result.sanity);
+  // Duo: preso numa jaula da IA, a sanidade escorre.
+  if (coop()?.floor?.caged) {
+    setSanity(game.current.sanity - COOP_CAGE_DRAIN * (SURVIVAL_TICK_MS / 1000));
+    if (game.current.sanity <= 0 && !result.events.includes('sanity-lost')) result.events.push('sanity-lost');
+  }
   // Poolrooms: o monstro da água (water-monster.js) emergido perto da borda.
   const monster = window.quantumPlayer.waterMonster;
   const monsterNear = Boolean(monster && monster.risen > 0.45 && monster.distance < WATER_MONSTER.radius);
@@ -961,11 +984,12 @@ function bindGameEvents() {
     scene.emit('screen-effect', { type: 'flash', color: '#44ffcc', duration: 500, peak: 0.3 });
     const next = {
       qlink: 'Q-LINK HABILITADO — traga o pulso esquerdo ao rosto e gire (desktop: H)',
-      visor: 'VISOR ZETA HABILITADO — pinça na testa (desktop: Z) liga e desliga',
+      visor: 'VISOR ZETA HABILITADO — mãos nas laterais da cabeça, como quem baixa os óculos (desktop: Z), liga e desliga',
       qps: 'QPS HABILITADO — mede tudo num raio de ~4 m e desenha o mapa (pulso direito ao rosto ou M)',
     }[gear];
     const missing = lobbyMissing();
-    setHint(missing.length ? `${next}. Falta: ${missing.join(', ')}` : `${next}. Tudo pronto: a porta amarela leva ao ANDAR 01 ${selectedMapText()}`);
+    if (coop()) setHint('VISOR ZETA NA MÃO — mãos nas laterais da cabeça (desktop: Z) liga; a energia aparece no Q-LINK. A porta amarela leva à FASE 1');
+    else setHint(missing.length ? `${next}. Falta: ${missing.join(', ')}` : `${next}. Tudo pronto: a porta amarela leva ao ANDAR 01 ${selectedMapText()}`);
     renderTelemetry();
   });
   scene.addEventListener('visor-toggle-request', toggleVisor);
@@ -1091,8 +1115,8 @@ function beginCoopGame() {
     window.quantumPlayer.active = isActive();
   }
   setHint(elements['backrooms-scene'].is('vr-mode')
-    ? 'MODO COOPERATIVO — você não tem mapa. O operador vê o andar inteiro e sabe onde as paredes vão fechar: ouça e responda'
-    : 'EXPLORADOR NO DESKTOP — WASD ou setas andam (Shift corre), arraste o mouse para olhar, H abre o Q-LINK, X é o Salto de Fase, V muta o microfone. Sem mapa: ouça o operador');
+    ? 'SEU LOBBY — você precisa chegar à sala do operador, 5 fases adiante. Pegue o Visor Zeta na mesa; o Q-LINK mostra sua sanidade, o microfone e a energia do visor. Ouça o operador'
+    : 'SEU LOBBY — chegue à sala do operador, 5 fases adiante. WASD/setas andam (Shift corre), mouse olha, H abre o Q-LINK, Z liga o visor (pegue-o na mesa), V muta o microfone');
   syncAtmosphere();
   renderTelemetry();
 }
@@ -1114,8 +1138,14 @@ function coopDoorState(index, bits) {
   };
 }
 
+// Lobby (fase 0) e sala do operador usam o salão do lobby; as fases, o labirinto.
+function coopRenderFloor(message) {
+  return message.kind && message.kind !== 'phase' ? LOBBY_FLOOR : message.floor;
+}
+
 function applyCoopWorld(message) {
-  if (message.floor !== game.current.floor || message.bits !== game.current.currentBitstring) return;
+  if (message.kind && message.kind !== 'phase') return;
+  if (coopRenderFloor(message) !== game.current.floor || message.bits !== game.current.currentBitstring) return;
   const mapComponent = elements['quantum-map'].components['quantum-map'];
   mapComponent?.applyWorldState(message.maze, message.superposed, message.regionBits);
 }
@@ -1123,16 +1153,24 @@ function applyCoopWorld(message) {
 // Andar novo vindo do operador. reason: join/start (sem animação), stairs
 // (descida) ou sanity (sanidade zerada, volta ao andar 1).
 function enterCoopFloor(message) {
-  const sameFloor = message.floor === game.current.floor && message.bits === game.current.currentBitstring;
+  const renderFloor = coopRenderFloor(message);
+  const sameFloor = coop()?.phase === message.floor && message.bits === game.current.currentBitstring;
   const apply = () => {
     if (!sameFloor || message.reason !== 'start') {
       const keepSanity = message.reason === 'stairs' ? game.current.sanity : 100;
-      game.current = { ...createGameState(message.bits, message.floor), sanity: keepSanity };
+      game.current = { ...createGameState(message.bits, renderFloor), sanity: keepSanity };
       state.current = createPhaseState(message.bits);
+      // Perder a sanidade apaga o visor, mas os óculos continuam com você.
       if (message.reason === 'sanity' || message.reason === 'join') setVisor(createSurvivalState());
       resetPlayerPosition();
     }
-    if (message.door >= 0 && !game.current.measured) coopDoorState(message.door, message.doorBits);
+    if (coop()) {
+      coop().phase = message.floor;
+      coop().kind = message.kind || 'phase';
+    }
+    // No lobby e na sala do operador a porta já está aberta.
+    if (message.kind && message.kind !== 'phase') game.current = { ...game.current, measured: true };
+    else if (message.door >= 0 && !game.current.measured) coopDoorState(message.door, message.doorBits);
     syncMap();
     applyCoopWorld(message);
     syncAtmosphere();
@@ -1160,13 +1198,23 @@ function enterCoopFloor(message) {
       window.quantumPlayer.active = isActive();
     }
     document.body.classList.remove(className);
-    setHint(sanity
-      ? 'VOCÊ SE PERDEU — de volta ao ANDAR 01. O operador já tem o mapa novo'
-      : `ANDAR ${String(game.current.floor).padStart(2, '0')} — o operador está lendo o mapa novo`);
+    setHint(sanity ? `VOCÊ SE PERDEU — de volta ao começo da ${coopPhaseName(message)}` : coopEnterHint(message));
     transitioning = false;
     window.quantumPlayer.active = isActive();
     renderTelemetry();
   }, duration);
+}
+
+function coopPhaseName(message) {
+  if (message.kind === 'lobby') return 'SEU LOBBY';
+  if (message.kind === 'arrival') return 'SALA DO OPERADOR';
+  return `FASE ${message.floor} DE ${message.phases || 5}`;
+}
+
+function coopEnterHint(message) {
+  if (message.kind === 'arrival') return 'VOCÊ CHEGOU À SALA DO OPERADOR — procure o operador aqui no lobby';
+  if (message.floor === 1) return 'FASE 1 DE 5 — o labirinto vai tentar te encurralar. Paredes que tremeluzem estão em superposição: podem colapsar em parede ou passagem. Ouça o operador';
+  return `${coopPhaseName(message)} — o labirinto aprende com você: as jogadas ficam mais espertas`;
 }
 
 function coopDoorMeasured({ index, bits }) {
@@ -1191,13 +1239,18 @@ function coopEffect(kind) {
     window.quantumDecoherence?.signal?.();
     flash('ghost-strike', 700);
     scene.emit('screen-effect', { type: 'flash', color: '#000000', duration: 900, peak: 0.6 });
-    setHint('A IA FECHOU AS PAREDES EM VOLTA DE VOCÊ — encoste as palmas numa parede para o Salto de Fase (X) ou peça uma varredura ao operador');
+    setHint('O LABIRINTO COLAPSOU EM VOLTA DE VOCÊ — peça uma varredura ao operador ou espere: a jaula some em alguns segundos (e a sanidade cai enquanto isso)');
   }
   if (kind === 'released') {
     scene.emit('screen-effect', { type: 'flash', color: '#44ffcc', duration: 500, peak: 0.3 });
     setHint('O OPERADOR FEZ UMA VARREDURA — a jaula se desfez');
   }
-  if (kind === 'escaped') setHint('VOCÊ ESCAPOU DA JAULA — atrás de você, as paredes já se desfazem');
+  if (kind === 'escaped') setHint('A JAULA SE DESFEZ — siga em frente');
+  if (kind === 'collapse-wall') {
+    window.quantumDecoherence?.signal?.();
+    scene.emit('screen-effect', { type: 'flash', color: '#c45cff', duration: 380, peak: 0.18 });
+  }
+  if (kind === 'collapse-passage' && coopBlocks < 3) setHint('A SUPERPOSIÇÃO COLAPSOU EM PASSAGEM — dessa vez o labirinto errou');
   if (kind === 'lost') setHint('O OPERADOR CAIU — o labirinto congelou até ele voltar');
   if (kind === 'measure') {
     scene.emit('screen-effect', { type: 'flash', color: '#44ffcc', duration: 400, peak: 0.18 });

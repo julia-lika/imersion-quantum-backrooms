@@ -3,10 +3,11 @@
 // do explorador, a IA e a sala; a VARREDURA é um botão no fundo do salão: é
 // preciso correr até lá para apertar (E, clique ou encostar a mão no VR).
 // A lógica de rede e do mundo fica em coop-host.js.
-import { createCoopHost } from './coop-host.js?v=20261126-net5';
-import { drawOperatorMap } from './operator-map.js?v=20261125-op1';
+import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=20261202-duo2';
+import { drawOperatorMap } from './operator-map.js?v=20261202-duo1';
 import { normalizeRoomCode } from './coop-net.js?v=20261126-5';
-import { COOP } from './coop-world.js?v=20261125-ai2';
+import { COOP } from './coop-world.js?v=20261202-duo2';
+import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261202-duo1';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const $ = (id) => document.getElementById(id);
@@ -106,6 +107,10 @@ AFRAME.registerComponent('operator-lobby', {
     this.buildMonitor();
     this.buildStation();
     this.buildMic();
+    // O explorador aparece aqui quando chega à sala do operador.
+    this.explorerAvatar = createAvatar('#ff9a3c');
+    this.el.appendChild(this.explorerAvatar);
+    this.lastPose = 0;
 
     this.onWorld = ({ detail }) => this.placeInLobby(Boolean(detail?.lobby));
     this.onKey = (event) => {
@@ -336,12 +341,35 @@ AFRAME.registerComponent('operator-lobby', {
     if (!host || !this.el.object3D.visible) return;
     this.updateHands();
     this.faceLabel();
+    this.updateAvatars(time);
     if (time - this.lastDraw < REDRAW_MS) return;
     this.lastDraw = time;
     if (window.quantumWorld?.maze[STATION.z]?.[STATION.x] !== 'F') this.placeInLobby(true);
     this.hideWelcomeSign();
     this.drawMonitor(performance.now());
     this.drawStation(performance.now());
+  },
+
+  // Manda a posição do operador (o explorador o vê ao chegar) e mostra o
+  // explorador quando ele está na sala do operador.
+  updateAvatars(time) {
+    const world = window.quantumWorld;
+    const tracker = document.getElementById('player')?.components['xr-hands'];
+    if (!world || !tracker) return;
+    const arrived = host.world.state.kind === 'arrival' && host.explorerActive && host.explorerPos;
+    this.explorerAvatar.object3D.visible = Boolean(arrived);
+    if (arrived) placeAvatar(this.explorerAvatar, world, host.explorerPos);
+    if (time - this.lastPose < 150) return;
+    this.lastPose = time;
+    const head = tracker.head.world;
+    const forward = tracker.head.forward;
+    host.setOperatorPose({
+      x: (head.x - world.origin) / world.cellSize,
+      z: (head.z - world.origin) / world.cellSize,
+      dirX: forward.x,
+      dirZ: forward.z,
+    });
+    host.setOperatorVr(Boolean(tracker.inVr));
   },
 
   // VR: encostar a mão no botão aperta (só na borda: encostar de novo repete).
@@ -464,7 +492,7 @@ AFRAME.registerComponent('operator-lobby', {
     ctx.fillStyle = '#d8bc75';
     ctx.font = 'bold 24px "Courier New", monospace';
     const door = state.doorCandidates[state.door];
-    ctx.fillText(`ANDAR ${String(state.floor).padStart(2, '0')}`, x, y);
+    ctx.fillText(phaseName(state.floor), x, y);
     y += 32;
     ctx.font = '22px "Courier New", monospace';
     ctx.fillText(`PORTA: ${door ? regionOf(state, door) : '--'} (ciano)`, x, y);
@@ -480,10 +508,17 @@ AFRAME.registerComponent('operator-lobby', {
       const left = Math.max(0, (item.at - now) / 1000).toFixed(1);
       alerts.push({
         color: item.kind === 'cage' ? '#c45cff' : '#ff4d5e',
-        text: item.kind === 'cage' ? `IA VAI CERCAR O EXPLORADOR EM ${left} s` : `IA FECHA ${item.label} EM ${left} s`,
+        text: item.kind === 'cage'
+          ? `IA VAI CERCAR O EXPLORADOR EM ${left} s (${Math.round(item.p * 100)}%)`
+          : `SUPERPOSIÇÃO EM ${item.label}: COLAPSA EM ${left} s`,
       });
     });
-    if (state.cage) alerts.push({ color: '#c45cff', text: 'EXPLORADOR CERCADO: Salto de Fase ou varredura' });
+    if (state.cage) {
+      const left = Math.max(0, Math.ceil((state.cage.since + COOP.cageLifeMs - now) / 1000));
+      alerts.push({ color: '#ff4d5e', text: `EXPLORADOR CERCADO: varredura ou ${left} s até a jaula sumir` });
+    }
+    if (state.kind === 'lobby') alerts.push({ color: '#d8bc75', text: 'O explorador está no lobby dele: a porta leva à FASE 1' });
+    if (state.kind === 'arrival') alerts.push({ color: '#39ff88', text: 'O EXPLORADOR CHEGOU À SUA SALA!' });
     ctx.font = 'bold 22px "Courier New", monospace';
     alerts.slice(0, 3).forEach((alert) => {
       const blink = Math.floor(now / 350) % 2 === 0;
@@ -555,12 +590,17 @@ async function startOperator() {
     onChange: (kind, payload) => {
       if (kind === 'code') window.quantumCoop.code = payload;
       if (kind === 'log' && window.quantumPlayer?.active) hint(`OPERADOR — ${payload}`);
+      if (kind === 'arrival') {
+        hint('O EXPLORADOR CHEGOU À SUA SALA — ele está aqui no lobby com você');
+        scene()?.emit('screen-effect', { type: 'flash', color: '#39ff88', duration: 900, peak: 0.35 });
+      }
     },
   });
   window.quantumCoop.code = host.code;
   window.coopOperator = host;
   $('coop-voice').textContent = `VOZ: ${host.voice}`;
-  setStatus(`SALA ${host.code} ABERTA — VOCÊ É O OPERADOR`);
+  setStatus(`SALA ${host.code} ABERTA — VOCÊ É O OPERADOR (L OU O BOTÃO ABAIXO BAIXAM O REGISTRO DO ESTUDO)`);
+  if ($('coop-study')) $('coop-study').hidden = false;
   $('continue-game').hidden = true;
   // O painel do circuito e a string medida são do modo solo (quântico).
   scene().addEventListener('lobby-entered', () => {
@@ -575,8 +615,60 @@ async function startOperator() {
   $('hud').hidden = true;
 }
 
+// ---------- registro do estudo: JSON (tudo) e CSV (uma linha por evento) ----------
+function studyData() {
+  if (host) return host.exportStudy();
+  try {
+    return JSON.parse(localStorage.getItem(STUDY_STORAGE_KEY) || 'null');
+  } catch {
+    return null;
+  }
+}
+
+function toCsv(study) {
+  const columns = ['t_ms', 'fase', 'evento', 'dados'];
+  const rows = (study.events || []).map((event) => {
+    const { t, phase, type, ...data } = event;
+    return [t, phase, type, JSON.stringify(data)];
+  });
+  const escape = (value) => `"${String(value).replace(/"/g, '""')}"`;
+  return [columns, ...rows].map((row) => row.map(escape).join(',')).join('\n');
+}
+
+function download(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+function downloadStudy() {
+  const study = studyData();
+  if (!study) {
+    setStatus('AINDA NÃO HÁ REGISTRO DO ESTUDO NESTE APARELHO (ele fica com o operador)');
+    return;
+  }
+  const stamp = (study.startedAt || new Date().toISOString()).replace(/[:.]/g, '-').slice(0, 19);
+  const base = `duo-estudo-${stamp}-semente-${study.seed}`;
+  download(`${base}.json`, JSON.stringify(study, null, 2), 'application/json');
+  download(`${base}.csv`, toCsv(study), 'text/csv');
+}
+
 function bind() {
   $('coop-host')?.addEventListener('click', startOperator);
+  const study = $('coop-study');
+  study?.addEventListener('click', downloadStudy);
+  if (study) study.hidden = !studyData();
+  // L baixa o registro do estudo (operador no desktop).
+  window.addEventListener('keydown', (event) => {
+    if (event.code !== 'KeyL' || event.repeat || window.quantumCoop?.role !== 'operator') return;
+    if (event.target instanceof HTMLInputElement) return;
+    downloadStudy();
+  });
   // operador.html redireciona para cá com ?operador: abre o painel do duo.
   if (new URLSearchParams(location.search).has('operador')) {
     $('coop-panel').hidden = false;

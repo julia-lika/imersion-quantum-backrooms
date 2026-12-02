@@ -190,7 +190,8 @@ AFRAME.registerComponent('wrist-hud', {
     };
     const column = (width - pad * 2 - 30) / 2;
     gauge('SANIDADE', sanity, pad, column);
-    gauge('ENERGIA', energy, pad + column + 30, column);
+    // No duo a energia é só a do Visor Zeta (o explorador não tem Salto de Fase).
+    gauge(window.quantumCoop?.active ? (visor ? 'VISOR ● ATIVO' : 'ENERGIA DO VISOR') : 'ENERGIA', energy, pad + column + 30, column);
 
     ctx.fillStyle = ORANGE_FAINT;
     ctx.fillRect(pad, pad + 208, width - pad * 2, 2);
@@ -209,7 +210,7 @@ AFRAME.registerComponent('wrist-hud', {
     };
     const coop = window.quantumCoop?.active ? window.quantumCoop : null;
     if (coop) {
-      // No cooperativo não há visor: o espaço vira o botão do microfone.
+      // No duo este espaço é o botão do microfone (o estado do visor vai no medidor de energia).
       const muted = Boolean(coop.muted);
       roundRect(ctx, pad - 8, pad + 216, column + 4, 60, 8);
       ctx.fillStyle = muted ? 'rgba(255, 90, 110, 0.18)' : 'rgba(255, 154, 60, 0.08)';

@@ -36,13 +36,24 @@ export function drawOperatorMap(ctx, state, { x: ox = 0, y: oy = 0, size: sizePx
     const progress = Math.min(1, Math.max(0, 1 - (item.at - performance.now()) / total));
     const pulse = 0.35 + 0.3 * Math.sin(now / 110) + progress * 0.3;
     if (item.kind === 'block') {
-      item.cells.forEach(({ x, z }) => {
-        ctx.fillStyle = `rgba(255, 40, 60, ${pulse})`;
-        ctx.fillRect(x * cell + 2, z * cell + 2, cell - 4, cell - 4);
-        ctx.strokeStyle = '#ff4d5e';
-        ctx.setLineDash([4, 3]);
-        ctx.strokeRect(x * cell + 1, z * cell + 1, cell - 2, cell - 2);
-        ctx.setLineDash([]);
+      // Superposição: cada lugar possível em lilás, com a chance de virar parede.
+      (item.options?.length ? item.options : [{ cells: item.cells, p: 1 }]).forEach((option) => {
+        option.cells.forEach(({ x, z }) => {
+          ctx.fillStyle = `rgba(196, 92, 255, ${pulse * (0.4 + option.p * 0.6)})`;
+          ctx.fillRect(x * cell + 2, z * cell + 2, cell - 4, cell - 4);
+          ctx.strokeStyle = '#c45cff';
+          ctx.setLineDash([4, 3]);
+          ctx.strokeRect(x * cell + 1, z * cell + 1, cell - 2, cell - 2);
+          ctx.setLineDash([]);
+        });
+        const first = option.cells[0];
+        if (first) {
+          ctx.fillStyle = '#f3dcff';
+          ctx.font = `bold ${Math.round(cell * 0.6)}px "Courier New", monospace`;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(`${Math.round(option.p * 100)}%`, first.x * cell, first.z * cell);
+        }
       });
     } else if (state.explorer) {
       ctx.strokeStyle = `rgba(255, 40, 60, ${pulse})`;

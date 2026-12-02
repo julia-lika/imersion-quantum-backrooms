@@ -55,30 +55,52 @@ CONTINUAR volta no mesmo mapa. O modo cooperativo usa sempre as Backrooms.
 
 ## Modo cooperativo (2 jogadores)
 
-Um jogador é o **operador** (desktop ou VR): em MODO COOPERATIVO na tela inicial,
-clica em SER O OPERADOR e fica no lobby. Um monitor sobre o balcão mostra o código
-da sala, o andar inteiro do explorador, a porta e as jogadas da IA, mas ele não
-tem visão de corredor e não desce. O outro, no Quest ou
-em outro PC, é o **explorador**: digita o código de 4
-letras da sala e entra só com o Q-LINK, sem mapa. Os dois conversam por voz
-pela mesma conexão.
+O objetivo do duo é o **explorador** chegar com segurança à sala do
+**operador**. O operador (desktop ou VR) clica em SER O OPERADOR e fica na
+sala dele, no lobby: um telão mostra o código da sala, o labirinto inteiro do
+explorador, a porta e cada jogada da IA. O explorador (Quest ou outro PC)
+digita o código de 4 letras e começa num lobby só dele, onde não há nada além
+do Visor Zeta para pegar (a energia do visor aparece no Q-LINK). Ele só tem a
+sanidade e o microfone (mutado ou não). Os dois conversam por voz pela mesma
+conexão.
 
-- Conexão navegador a navegador (WebRTC via PeerJS). Não precisa de servidor
-  próprio; o serviço público do PeerJS só faz o pareamento pelo código.
-- O operador é o host: ele gera o andar, roda a IA e manda o labirinto para o
-  explorador; o explorador manda posição, olhar e onde está a entidade.
-- No duo não há computação quântica (ela fica no modo solo): o andar é sorteado
-  de forma clássica, a porta já começa definida e quem mexe nas paredes é uma
-  **IA adversária**. Ela calcula o caminho mais curto do explorador até a porta
-  e fecha um corredor nele (sempre deixando um desvio), e a cada 3 jogadas tenta
-  cercá-lo com um anel de paredes. O operador vê cada jogada 6–7 s antes; o
-  explorador não. As paredes da IA se desfazem sozinhas depois de 45 s.
-- Cercado, o explorador sai com o Salto de Fase. A VARREDURA é um botão num
-  pedestal no fundo do salão: o operador corre até lá e aperta (E, clique ou
-  encostar a mão no VR). Cancela a próxima jogada da IA e desfaz a jaula.
-  Recarga de 20 s. V muta o microfone do operador.
+- São 5 fases. A porta do lobby do explorador leva à fase 1, e a porta da fase
+  5 leva à sala do operador, onde os dois se veem (um boneco com visor marca o
+  outro jogador). Se a sanidade zerar, ele volta ao começo da mesma fase, com o
+  mesmo labirinto.
+- O labirinto é uma **IA com aprendizado por reforço** (Q-learning tabular,
+  `src/js/coop/coop-rl.js`). A cada jogada ela olha a fase, a distância do
+  explorador até a porta, se a fase já passou do tempo esperado e se ele está
+  travado, e escolhe: esperar, cortar o caminho perto, no meio ou longe,
+  dividir o corte entre dois lugares, ou (a partir da fase 2) cercá-lo numa
+  jaula. Ganha recompensa quando o caminho até a porta fica mais longo e
+  quando o colapso fecha o caminho; perde quando o explorador fica travado, a
+  sanidade cai demais ou a fase passa muito do tempo. Assim ela fica invasiva
+  sem deixar o jogo impossível: sempre sobra um desvio, a jaula some sozinha em
+  14 s e, com o explorador travado ou com pouca sanidade, ela só espera.
+- Cada jogada é **quântica**: as paredes entram em superposição (o explorador
+  as vê tremeluzindo em roxo, o operador vê a probabilidade de cada uma no
+  telão) e alguns segundos depois colapsam pela regra de Born, em parede ou em
+  passagem. No corte dividido, a superposição é entre dois lugares e o colapso
+  escolhe um. As paredes da IA se desfazem depois de 45 s.
+- A VARREDURA é um botão num pedestal no fundo da sala do operador: ele corre
+  até lá e aperta (E, clique ou encostar a mão no VR). Cancela a próxima jogada
+  e desfaz a jaula. Recarga de 20 s. V muta o microfone do operador.
 - O explorador muta o microfone com V (desktop) ou fazendo a pinça com a outra
-  mão perto do Q-LINK (VR); o monitor do operador mostra quando ele está mudo.
+  mão perto do Q-LINK (VR); o telão mostra quando ele está mudo.
+- A tabela da IA fica salva no navegador do operador
+  (`quantum-backrooms-duo-rl-v1`), então ela continua aprendendo entre
+  partidas. `?rl=novo` zera. `?semente=N` fixa a semente dos labirintos e dos
+  colapsos, para repetir a mesma partida.
+- **Registro do estudo**: o operador grava, por fase, as jogadas da IA, as
+  superposições e colapsos, jaulas, varreduras, sanidade a cada 5 s, tempo,
+  mutes do microfone e o aparelho de cada um (VR ou desktop), com a semente.
+  O botão BAIXAR REGISTRO DO ESTUDO (ou L) baixa um JSON completo e um CSV com
+  uma linha por evento.
+- Conexão navegador a navegador (WebRTC via PeerJS). Não precisa de servidor
+  próprio; o serviço público do PeerJS só faz o pareamento pelo código. O
+  operador é o host: gera as fases, roda a IA e manda o labirinto; o explorador
+  manda posição, olhar, sanidade e mutes.
 - Se o explorador não conectar, a tela diz onde parou. "Sala não encontrada"
   é código errado ou o operador saiu do jogo. "A conexão não fechou" é a rede: as duas
   pontas acham a sala, mas a rede (Wi-Fi da faculdade, isolamento de clientes,
@@ -160,7 +182,8 @@ stream local abre estados superpostos entre medições.
 Controles no desktop: `WASD` movimenta, `H` abre o painel do pulso, `Q` pega o
 QPS, `E` pega e bebe a Almond Water (e abre o caderno do lobby), `Z` alterna o
 Visor Zeta, `X` executa um salto de fase e `P` pausa o stream. No headset, os controladores usam
-laser para apontar ao console e o gatilho mede o estado.
+laser para apontar ao console e o gatilho mede o estado. Com as mãos, o Visor Zeta
+liga e desliga com as duas mãos nas laterais da cabeça, como quem baixa um óculos.
 
 Após a medição, o QPS revela uma posição de escadas válida no mapa. Ao entrar
 no volume de chegada, o jogo salva o andar concluído, aplica uma transição e

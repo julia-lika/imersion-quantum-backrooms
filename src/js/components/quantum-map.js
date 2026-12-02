@@ -1,6 +1,6 @@
 import { buildFloorQuads, buildLightPanels, buildPoolCoping, buildSlabs, buildWallGeometry } from './level-geometry.js?v=20261201-poolmap1';
 import { mapTheme, planPools, waterShade } from '../map-themes.js?v=20261201-poolmap1';
-import { buildLobby } from './lobby/lobby-builder.js?v=20261127-1';
+import { buildLobby } from './lobby/lobby-builder.js?v=20261202-temple1';
 
 const LOBBY_RESPAWN_MS = 10000;
 

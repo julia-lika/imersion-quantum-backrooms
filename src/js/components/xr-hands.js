@@ -10,7 +10,7 @@ const SNAP_TURN_DEGREES = 30;
 // Os limites "keep" são mais folgados, para o painel não piscar depois de aberto.
 // Meio-termo: mais fácil que a primeira versão (que quase nunca abria no
 // Quest), mas a mão precisa ficar ABAIXO dos olhos e longe da testa, para não
-// abrir quando se levanta a mão para a pinça do visor.
+// abrir quando se levanta a mão para a cabeça (gesto do visor).
 const WRIST_BROW = new THREE.Vector3(0, 0.09, -0.06);
 const WRIST_LOOK = {
   // Ângulo entre a direção da cabeça e a mão. No headset a gente olha o pulso
@@ -36,7 +36,7 @@ const WRIST_LOOK = {
   reachBlockSeconds: 0.5,
   itemClearance: 0.3,
   holdSeconds: 0.25,
-  // Perto da testa é a pinça do visor, não o pulso.
+  // Mão na testa ou na cabeça (gesto do visor) não abre o pulso.
   browClearance: 0.22,
 };
 
