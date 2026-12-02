@@ -16,8 +16,14 @@ const $ = (id) => document.getElementById(id);
 // Telão: 2,4 m de largura, preso à frente do balcão, de frente para o spawn.
 const MONITOR = { cellX: 3.15, cellZ: 1.95, y: 1.72, width: 2.4, rotation: -90 };
 const STATION = { x: 3, z: 10 };
+// Tamanho lógico do desenho; a textura tem 1,6x mais pixels para ficar nítida
+// no headset.
 const CANVAS_W = 1280;
 const CANVAS_H = 800;
+const SCREEN_SCALE = 1.6;
+// Botão do microfone num poste ao lado do telão (o operador não tem Q-LINK).
+const MIC = { cellX: 2.35, cellZ: 3.25 };
+const MIC_DISTANCE = 1.3;
 const PRESS_DISTANCE = 1.7;
 const TOUCH_RADIUS = 0.24;
 const REDRAW_MS = 160;
@@ -78,31 +84,41 @@ function toggleMute() {
   const muted = host.toggleMute();
   window.quantumCoop.muted = muted;
   scene()?.emit('coop-mute-changed', { muted });
-  hint(muted ? 'SEU MICROFONE ESTÁ MUDO — o explorador não ouve você (V desmuta)' : 'MICROFONE ABERTO — o explorador ouve você');
+  hint(muted ? 'SEU MICROFONE ESTÁ MUDO — o explorador não ouve você (botão ao lado do telão ou V desmuta)' : 'MICROFONE ABERTO — o explorador ouve você');
 }
 
 // ---------- monitor e botão (um componente na cena) ----------
 AFRAME.registerComponent('operator-lobby', {
   init() {
     this.canvas = document.createElement('canvas');
-    this.canvas.width = CANVAS_W;
-    this.canvas.height = CANVAS_H;
+    this.canvas.width = CANVAS_W * SCREEN_SCALE;
+    this.canvas.height = CANVAS_H * SCREEN_SCALE;
     this.ctx = this.canvas.getContext('2d');
     this.lastDraw = 0;
     this.lastPress = 0;
     this.touching = { left: false, right: false };
+    this.micTouching = { left: false, right: false };
+    this.lastMicPress = 0;
+    this.micWorld = new THREE.Vector3();
     this.flashUntil = 0;
     this.head = new THREE.Vector3();
     this.buttonWorld = new THREE.Vector3();
     this.buildMonitor();
     this.buildStation();
+    this.buildMic();
 
     this.onWorld = ({ detail }) => this.placeInLobby(Boolean(detail?.lobby));
     this.onKey = (event) => {
       if (event.code !== 'KeyE' || event.repeat || !this.el.object3D.visible) return;
       if (event.target instanceof HTMLInputElement) return;
       if (this.distanceToButton() < PRESS_DISTANCE) this.press('tecla');
+      else if (this.distanceTo(this.micButton) < MIC_DISTANCE) this.pressMic();
     };
+    this.onMicClick = () => {
+      if (this.distanceTo(this.micButton) < MIC_DISTANCE + 0.8) this.pressMic();
+      else hint('MICROFONE — chegue mais perto do botão ao lado do telão (ou aperte V)');
+    };
+    this.onMuteChanged = () => this.drawMic();
     this.onClick = () => {
       if (this.distanceToButton() < PRESS_DISTANCE + 0.6) this.press('clique');
       else hint('VARREDURA — chegue mais perto do botão para apertar');
@@ -110,12 +126,81 @@ AFRAME.registerComponent('operator-lobby', {
     this.el.sceneEl.addEventListener('maze-world-updated', this.onWorld);
     window.addEventListener('keydown', this.onKey);
     this.button.addEventListener('click', this.onClick);
+    this.micButton.addEventListener('click', this.onMicClick);
+    this.el.sceneEl.addEventListener('coop-mute-changed', this.onMuteChanged);
     this.placeInLobby(Boolean(window.quantumWorld && window.quantumPlayer?.floor === 0));
   },
 
   remove() {
     this.el.sceneEl.removeEventListener('maze-world-updated', this.onWorld);
     window.removeEventListener('keydown', this.onKey);
+    this.el.sceneEl.removeEventListener('coop-mute-changed', this.onMuteChanged);
+  },
+
+  // Poste com o botão do microfone: encostar a mão (VR), clicar ou E por perto.
+  buildMic() {
+    const mic = document.createElement('a-entity');
+    const post = document.createElement('a-cylinder');
+    post.setAttribute('radius', 0.035);
+    post.setAttribute('height', 1.0);
+    post.setAttribute('position', '0 0.5 0');
+    post.setAttribute('material', 'color: #23262a; metalness: 0.55; roughness: 0.4');
+    mic.appendChild(post);
+    const plate = document.createElement('a-cylinder');
+    plate.setAttribute('radius', 0.13);
+    plate.setAttribute('height', 0.03);
+    plate.setAttribute('position', '0 1.01 0');
+    plate.setAttribute('material', 'color: #15171a; metalness: 0.5; roughness: 0.45');
+    mic.appendChild(plate);
+    const button = document.createElement('a-cylinder');
+    button.classList.add('clickable');
+    button.setAttribute('radius', 0.09);
+    button.setAttribute('height', 0.05);
+    button.setAttribute('position', '0 1.045 0');
+    mic.appendChild(button);
+    this.micButton = button;
+    this.micCanvas = document.createElement('canvas');
+    this.micCanvas.width = 384;
+    this.micCanvas.height = 160;
+    this.micTexture = new THREE.CanvasTexture(this.micCanvas);
+    if ('colorSpace' in this.micTexture) this.micTexture.colorSpace = THREE.SRGBColorSpace;
+    this.micLabel = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.48, 0.2),
+      new THREE.MeshBasicMaterial({ map: this.micTexture, transparent: true, toneMapped: false, side: THREE.DoubleSide }),
+    );
+    this.micLabel.position.set(0, 1.3, 0);
+    mic.object3D.add(this.micLabel);
+    this.el.appendChild(mic);
+    this.mic = mic;
+    this.drawMic();
+  },
+
+  drawMic() {
+    const muted = Boolean(host?.muted);
+    const color = muted ? '#ff4d5e' : '#39ff88';
+    this.micButton.setAttribute('material', `color: ${color}; emissive: ${color}; emissiveIntensity: 0.6`);
+    const ctx = this.micCanvas.getContext('2d');
+    ctx.clearRect(0, 0, 384, 160);
+    ctx.fillStyle = 'rgba(4, 8, 6, 0.86)';
+    ctx.fillRect(0, 0, 384, 160);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 5;
+    ctx.strokeRect(3, 3, 378, 154);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = color;
+    ctx.font = 'bold 40px "Courier New", monospace';
+    ctx.fillText(muted ? 'MIC MUDO' : 'MIC ABERTO', 192, 66);
+    ctx.font = '22px "Courier New", monospace';
+    ctx.fillStyle = '#d8bc75';
+    ctx.fillText('ENCOSTE, CLIQUE, E OU V', 192, 118);
+    this.micTexture.needsUpdate = true;
+  },
+
+  pressMic() {
+    const now = performance.now();
+    if (now - this.lastMicPress < 600) return;
+    this.lastMicPress = now;
+    toggleMute();
   },
 
   buildMonitor() {
@@ -202,6 +287,7 @@ AFRAME.registerComponent('operator-lobby', {
     this.monitor.object3D.position.set(at(MONITOR.cellX), MONITOR.y, at(MONITOR.cellZ));
     this.monitor.object3D.rotation.set(0, THREE.MathUtils.degToRad(MONITOR.rotation), 0);
     this.station.object3D.position.set(at(STATION.x), 0, at(STATION.z));
+    this.mic.object3D.position.set(at(MIC.cellX), 0, at(MIC.cellZ));
     // O pedestal é sólido (como os móveis do lobby).
     if (Array.isArray(world.maze[STATION.z])) world.maze[STATION.z][STATION.x] = 'F';
     this.hideWelcomeSign();
@@ -218,10 +304,14 @@ AFRAME.registerComponent('operator-lobby', {
   },
 
   distanceToButton() {
+    return this.distanceTo(this.button);
+  },
+
+  distanceTo(el) {
     const head = document.getElementById('player-head');
     if (!head) return Infinity;
     head.object3D.getWorldPosition(this.head);
-    this.button.object3D.getWorldPosition(this.buttonWorld);
+    el.object3D.getWorldPosition(this.buttonWorld);
     return Math.hypot(this.head.x - this.buttonWorld.x, this.head.z - this.buttonWorld.z);
   },
 
@@ -265,6 +355,13 @@ AFRAME.registerComponent('operator-lobby', {
       if (touching && !this.touching[side]) this.press('mão');
       this.touching[side] = touching;
     });
+    this.micButton.object3D.getWorldPosition(this.micWorld);
+    ['left', 'right'].forEach((side) => {
+      const hand = tracker.hands?.[side];
+      const touching = Boolean(hand?.tracked && hand.world && hand.world.distanceTo(this.micWorld) < TOUCH_RADIUS * 0.8);
+      if (touching && !this.micTouching[side]) this.pressMic();
+      this.micTouching[side] = touching;
+    });
   },
 
   faceLabel() {
@@ -273,6 +370,8 @@ AFRAME.registerComponent('operator-lobby', {
     head.object3D.getWorldPosition(this.head);
     this.station.object3D.getWorldPosition(this.buttonWorld);
     this.label.rotation.y = Math.atan2(this.head.x - this.buttonWorld.x, this.head.z - this.buttonWorld.z);
+    this.mic.object3D.getWorldPosition(this.buttonWorld);
+    this.micLabel.rotation.y = Math.atan2(this.head.x - this.buttonWorld.x, this.head.z - this.buttonWorld.z);
   },
 
   drawStation(now) {
@@ -311,6 +410,7 @@ AFRAME.registerComponent('operator-lobby', {
 
   drawMonitor(now) {
     const ctx = this.ctx;
+    ctx.setTransform(SCREEN_SCALE, 0, 0, SCREEN_SCALE, 0, 0);
     const state = host.world.state;
     ctx.fillStyle = '#050504';
     ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
@@ -358,7 +458,7 @@ AFRAME.registerComponent('operator-lobby', {
     ctx.fillText(`MIC DO EXPLORADOR: ${host.explorerMuted ? 'MUDO' : 'ABERTO'}`, x, y);
     y += 28;
     ctx.fillStyle = host.muted ? '#ff4d5e' : '#d8bc75';
-    ctx.fillText(`SEU MIC: ${host.muted ? 'MUDO' : 'ABERTO'} (V)`, x, y);
+    ctx.fillText(`SEU MIC: ${host.muted ? 'MUDO' : 'ABERTO'} (botão ao lado / V)`, x, y);
     y += 40;
 
     ctx.fillStyle = '#d8bc75';

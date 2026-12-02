@@ -172,7 +172,7 @@ AFRAME.registerComponent('vr-start-menu', {
         this.page = 'coop';
       });
       y += 116;
-      add('operator', 'SER O OPERADOR (FICA NO LOBBY)', 178, y, 700, 92, () => {
+      add('operator', $('coop-host')?.disabled ? 'ABRINDO A SALA... PERMITA O MICROFONE' : 'SER O OPERADOR (FICA NO LOBBY)', 178, y, 700, 92, () => {
         if ($('coop-panel')?.hidden) $('coop-open')?.click();
         $('coop-host')?.click();
       }, { disabled: Boolean(coop?.active) || $('coop-host')?.disabled });

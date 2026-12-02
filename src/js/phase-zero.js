@@ -228,7 +228,7 @@ function checkDoorMeasurement() {
 // Único texto fixo do canto inferior (no lobby). As outras dicas somem em 20 s
 // e, no lobby, este texto volta no lugar delas.
 const SOLO_LOBBY_HINT = 'LOBBY DE TREINAMENTO — pegue os 3 instrumentos nas estações (Q-LINK, Visor Zeta e QPS) e leia a missão no computador da mesa';
-const OPERATOR_HINT = 'OPERADOR — o monitor sobre o balcão mostra o andar do explorador e a IA. A VARREDURA fica no fundo do salão: corra até lá e aperte (E, clique ou toque)';
+const OPERATOR_HINT = 'OPERADOR — o telão sobre o balcão mostra o andar do explorador e a IA. A VARREDURA fica no fundo do salão: corra até lá e aperte (E, clique ou encoste a mão no VR). O microfone liga e desliga no botão ao lado do telão (ou V)';
 const lobbyHint = () => (operatorMode() ? OPERATOR_HINT : SOLO_LOBBY_HINT);
 
 function setHint(message, persistent = false) {
