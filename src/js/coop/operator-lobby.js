@@ -303,8 +303,10 @@ AFRAME.registerComponent('operator-lobby', {
   hideWelcomeSign() {
     document.querySelectorAll('[terminal-panel]').forEach((el) => {
       const title = el.getAttribute('terminal-panel')?.title || '';
-      if (/FASE 0|ESTAÇÃO 1|ESTAÇÃO 2/.test(title)) el.object3D.visible = false;
+      if (/FASE 0|ESTAÇÃO 1|ESTAÇÃO 2|PAREDE DE TREINO/.test(title)) el.object3D.visible = false;
     });
+    // As paredes de treino (salto de fase e visor) também não servem no duo.
+    document.querySelectorAll('[training-wall]').forEach((el) => el.parentNode?.removeChild(el));
     document.querySelectorAll('[data-item="qlink"], [data-item="visor"]').forEach((el) => el.remove());
   },
 

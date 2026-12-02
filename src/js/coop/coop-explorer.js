@@ -93,7 +93,8 @@ function tidyLobby() {
   });
   // No duo não há salto de fase: a parede de treino dele sai do lobby.
   document.querySelectorAll('[training-wall]').forEach((el) => {
-    if (/salto de fase/i.test(el.getAttribute('training-wall')?.floorText || '')) el.parentNode?.removeChild(el);
+    // Na sala do operador (chegada) somem as duas, como no lobby dele.
+    if (arrival || /salto de fase/i.test(el.getAttribute('training-wall')?.floorText || '')) el.parentNode?.removeChild(el);
   });
   const gone = arrival ? '[data-item="qlink"], [data-item="qps"], [data-item="visor"]' : '[data-item="qlink"], [data-item="qps"]';
   document.querySelectorAll(gone).forEach((el) => el.remove());
