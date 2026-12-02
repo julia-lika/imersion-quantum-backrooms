@@ -289,6 +289,47 @@
         text-shadow: 0 1px 4px #000;
       }
 
+      /* Q-LINK (H) e mapa do QPS (M) no desktop: painéis fixos na tela. */
+      .hud-screen {
+        position: fixed;
+        z-index: 11;
+        bottom: 18px;
+        pointer-events: none;
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity 0.18s ease, visibility 0.18s;
+        filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.6));
+      }
+
+      .hud-screen.open {
+        opacity: 1;
+        visibility: visible;
+      }
+
+      .hud-screen canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+
+      .hud-screen-left {
+        left: 20px;
+        width: min(330px, 40vw, 48vh);
+      }
+
+      .hud-screen-right {
+        right: calc(min(310px, 34vw) + 52px);
+        width: min(250px, 24vw, 34vh);
+      }
+
+      @media (max-width: 720px) {
+        .hud-screen-right {
+          right: 12px;
+          bottom: auto;
+          top: 18px;
+        }
+      }
+
       #phase-telemetry {
         position: fixed;
         z-index: 10;
@@ -577,8 +618,9 @@
     <script src="js/components/player-locomotion.js?v=20261127-1"></script>
     <script src="js/components/canvas-text.js?v=20261127-campaign1"></script>
     <script src="js/components/terminal-panel.js"></script>
-    <script src="js/components/wrist-hud.js?v=20261202-duo1"></script>
-    <script src="js/components/qps-map.js?v=20261201-poolmap1"></script>
+    <script src="js/components/wrist-hud.js?v=20261202-screen1"></script>
+    <script src="js/components/qps-map.js?v=20261202-screen1"></script>
+    <script src="js/components/visor-hud.js?v=20261202-screen1"></script>
     <script src="js/components/vr-start-menu.js?v=20261202-opvr1"></script>
     <script src="js/components/door-proximity.js"></script>
     <script src="js/components/lobby/lobby-furniture.js?v=20261124-4"></script>
@@ -635,10 +677,10 @@
         <p>
           VR: MARCHE NO LUGAR PARA ANDAR (BRAÇOS ACELERAM) // AS DUAS MÃOS NAS LATERAIS DA CABEÇA LIGAM/DESLIGAM O VISOR ZETA<br />
           PALMAS NA PAREDE = SALTO DE FASE // MÃOS NOS OLHOS = SE PROTEGER<br />
-          GIRE O PULSO ESQUERDO PERTO DO ROSTO = PAINEL Q-LINK // PULSO DIREITO = MAPA DO QPS<br />
+          GIRE O PULSO ESQUERDO PERTO DO ROSTO = PAINEL Q-LINK // PULSO DIREITO = MAPA DO QPS // VISOR ZETA LIGADO = MAPA E CIRCUITO À VISTA<br />
           ENCOSTE A MÃO PARA PEGAR O EQUIPAMENTO NAS ESTAÇÕES // LEVE A ÁGUA DE AMÊNDOA À BOCA
         </p>
-        <div class="start-note">DESKTOP: WASD // SHIFT CORRER // H PAINEL // Q PEGAR EQUIPAMENTO (ESTAÇÕES DO LOBBY) // E PEGAR E BEBER ÁGUA DE AMÊNDOA // M MAPA DO QPS // Z LIGA/DESLIGA O VISOR ZETA // X SALTO DE FASE // P PAUSA // ESC MENU // MOUSE OLHAR</div>
+        <div class="start-note">DESKTOP: WASD // SHIFT CORRER // H Q-LINK NA TELA // Q PEGAR EQUIPAMENTO (ESTAÇÕES DO LOBBY) // E PEGAR E BEBER ÁGUA DE AMÊNDOA // M MAPA DO QPS NA TELA // Z LIGA/DESLIGA O VISOR ZETA // X SALTO DE FASE // P PAUSA // ESC MENU // MOUSE OLHAR</div>
         <div class="start-note">MELHOR NO META QUEST COM RASTREAMENTO DE MÃOS</div>
       </div>
     </section>
@@ -731,6 +773,7 @@
         <a-entity hand-tracking-controls="hand: right; modelColor: #d8bc75"></a-entity>
         <a-entity wrist-hud="hand: left"></a-entity>
         <a-entity qps-map="hand: right"></a-entity>
+        <a-entity visor-hud></a-entity>
       </a-entity>
       <a-entity id="player-head"></a-entity>
       <!-- Menu inicial em 3D enquanto a tela inicial estiver aberta no VR. -->

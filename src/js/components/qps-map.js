@@ -6,7 +6,9 @@
 // com "?". Basta voltar ao raio para medir de novo.
 //
 // VR: aparece ao trazer o pulso direito ao rosto, girado para os olhos, e
-// segurar um instante (xr-hands.wristLook). Desktop: M abre/fecha.
+// segurar um instante (xr-hands.wristLook), ou com o Visor Zeta ligado (visor-hud).
+// Desktop: M abre/fecha um painel fixo na tela.
+// Duo: o explorador não tem QPS; com o visor ligado, o visor mede no lugar dele.
 const MAP_PANEL_WIDTH = 0.2;
 const MAP_PANEL_HEIGHT = 0.24;
 const MAP_REDRAW_MS = 180;
@@ -42,6 +44,11 @@ AFRAME.registerComponent('qps-map', {
     this.panel.renderOrder = 900;
     this.el.setObject3D('mesh', this.panel);
     this.el.object3D.visible = false;
+    this.screen = document.createElement('div');
+    this.screen.className = 'hud-screen hud-screen-right';
+    this.screen.setAttribute('aria-hidden', 'true');
+    this.screen.appendChild(this.canvas);
+    document.body.appendChild(this.screen);
 
     this.onQps = () => {
       this.desktopOpen = true;
@@ -80,6 +87,7 @@ AFRAME.registerComponent('qps-map', {
     scene.removeEventListener('qps-collected', this.onQps);
     scene.removeEventListener('maze-world-updated', this.onWorld);
     window.removeEventListener('keydown', this.onKey);
+    this.screen.remove();
     this.el.removeObject3D('mesh');
     this.panel.geometry.dispose();
     this.material.dispose();
@@ -101,12 +109,18 @@ AFRAME.registerComponent('qps-map', {
       .find((sector) => x >= sector.minX && x <= sector.maxX && z >= sector.minZ && z <= sector.maxZ) || null;
   },
 
+  measuring() {
+    const player = window.quantumPlayer;
+    if (player?.hasQps) return true;
+    return Boolean(window.quantumCoop?.active && window.quantumCoop.role === 'explorer' && player?.visor);
+  },
+
   // Medição contínua: copia para a memória tudo o que está no raio do QPS,
   // anotando a versão do setor naquele instante.
   measure() {
     const world = window.quantumWorld;
     const player = this.playerCell();
-    if (!world || !player || !window.quantumPlayer?.hasQps) return;
+    if (!world || !player || !this.measuring()) return;
     if (!this.memory || this.memory.cells.length !== world.size) {
       this.memory = {
         cells: Array.from({ length: world.size }, () => Array(world.size).fill(null)),
@@ -200,16 +214,17 @@ AFRAME.registerComponent('qps-map', {
 
     const world = window.quantumWorld;
     const memory = this.memory;
-    if (!window.quantumPlayer?.hasQps || !memory || !world) {
+    const coopExplorer = window.quantumCoop?.active && window.quantumCoop.role === 'explorer';
+    if (!memory || !world || (!window.quantumPlayer?.hasQps && !coopExplorer)) {
       ctx.fillText('MEDIÇÃO CONTÍNUA AO SEU REDOR', pad, pad + 36);
       ctx.fillStyle = MAP_GREEN;
       ctx.font = `bold 24px ${MAP_MONO}`;
-      ctx.fillText('SEM QPS', pad, height / 2 - 40);
+      ctx.fillText(coopExplorer ? 'SEM LEITURA' : 'SEM QPS', pad, height / 2 - 40);
       ctx.font = `18px ${MAP_MONO}`;
       ctx.fillStyle = MAP_DIM;
       if (window.quantumCoop?.active) {
-        ctx.fillText('No cooperativo o QPS e o mapa', pad, height / 2);
-        ctx.fillText('ficam com o operador: pergunte.', pad, height / 2 + 28);
+        ctx.fillText('Ligue o Visor Zeta: ele mede', pad, height / 2);
+        ctx.fillText('ao seu redor (gasta energia).', pad, height / 2 + 28);
       } else {
         ctx.fillText('Pegue o chip na ESTAÇÃO 3', pad, height / 2);
         ctx.fillText('do lobby (parede esquerda).', pad, height / 2 + 28);
@@ -412,17 +427,14 @@ AFRAME.registerComponent('qps-map', {
         show = tracker.wristLook(this.data.hand, Math.min(0.1, delta / 1000));
         this.el.object3D.lookAt(head.world);
       }
-    } else if (this.desktopOpen) {
-      // Desktop: canto inferior direito do campo de visão (o Q-LINK fica à esquerda).
-      this.forward.copy(head.forward).setY(0).normalize();
-      const right = new THREE.Vector3(-this.forward.z, 0, this.forward.x);
-      this.target.copy(head.world)
-        .addScaledVector(head.forward, 0.42)
-        .addScaledVector(right, 0.15)
-        .add({ x: 0, y: 0.01, z: 0 });
-      this.el.object3D.position.copy(this.el.object3D.parent.worldToLocal(this.target.clone()));
-      this.el.object3D.lookAt(head.world);
-      show = true;
+    }
+    const onScreen = !tracker.inVr && this.desktopOpen && Boolean(window.quantumPlayer?.active);
+    this.screen.classList.toggle('open', onScreen);
+    // Com o visor ligado no VR, o mapa aparece no visor (visor-hud) e precisa ser redesenhado.
+    const visorView = tracker.inVr && Boolean(window.quantumPlayer?.visor && window.quantumPlayer?.active);
+    if ((onScreen || visorView) && time - this.lastDraw > MAP_REDRAW_MS) {
+      this.lastDraw = time;
+      this.draw();
     }
 
     const step = Math.min(1, (delta / 1000) * 6);

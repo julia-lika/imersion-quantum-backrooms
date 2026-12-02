@@ -1,6 +1,6 @@
 // Q-LINK de pulso. Só aparece quando o jogador traz o pulso esquerdo ao rosto,
 // girado para os olhos, e segura um instante (VR)
-// ou aperta H (desktop, o painel sobe para o campo de visão). Visual de
+// ou aperta H (desktop: o painel aparece na tela, no canto inferior esquerdo). Visual de
 // telemetria: fundo quase preto, texto verde fósforo, rótulos espaçados,
 // leituras grandes e barras segmentadas, desenhado em canvas.
 const PANEL_WIDTH = 0.22;
@@ -61,6 +61,12 @@ AFRAME.registerComponent('wrist-hud', {
     this.panel.renderOrder = 900;
     this.el.setObject3D('mesh', this.panel);
     this.el.object3D.visible = false;
+    // Desktop: o mesmo canvas vira um painel fixo na tela (como o do circuito).
+    this.screen = document.createElement('div');
+    this.screen.className = 'hud-screen hud-screen-left';
+    this.screen.setAttribute('aria-hidden', 'true');
+    this.screen.appendChild(this.canvas);
+    document.body.appendChild(this.screen);
     this.draw();
 
     this.onSurvival = ({ detail }) => {
@@ -101,6 +107,7 @@ AFRAME.registerComponent('wrist-hud', {
     this.el.sceneEl.removeEventListener('coop-mute-changed', this.onMute);
     this.el.parentEl?.removeEventListener('hand-pinchstart', this.onPinch);
     window.removeEventListener('keydown', this.onKey);
+    this.screen.remove();
     this.el.removeObject3D('mesh');
     this.panel.geometry.dispose();
     this.material.dispose();
@@ -282,18 +289,10 @@ AFRAME.registerComponent('wrist-hud', {
         show = tracker.wristLook(this.data.hand, Math.min(0.1, delta / 1000));
         this.el.object3D.lookAt(head.world);
       }
-    } else if (this.desktopOpen) {
-      // Desktop: o painel aparece no canto inferior esquerdo do campo de visão.
-      this.forward.copy(head.forward).setY(0).normalize();
-      const right = new THREE.Vector3(-this.forward.z, 0, this.forward.x);
-      this.target.copy(head.world)
-        .addScaledVector(head.forward, 0.42)
-        .addScaledVector(right, -0.11)
-        .add({ x: 0, y: -0.09, z: 0 });
-      this.el.object3D.position.copy(this.el.object3D.parent.worldToLocal(this.target.clone()));
-      this.el.object3D.lookAt(head.world);
-      show = true;
     }
+    const onScreen = enabled && !tracker.inVr && this.desktopOpen && Boolean(window.quantumPlayer?.active);
+    if (onScreen && !this.screen.classList.contains('open')) this.draw();
+    this.screen.classList.toggle('open', onScreen);
 
     // Aparece e some com um fade curto.
     const step = Math.min(1, (delta / 1000) * 6);

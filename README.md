@@ -60,7 +60,9 @@ O objetivo do duo é o **explorador** chegar com segurança à sala do
 sala dele, no lobby: um telão mostra o código da sala, o labirinto inteiro do
 explorador, a porta e cada jogada da IA. O explorador (Quest ou outro PC)
 digita o código de 4 letras e começa num lobby só dele, onde não há nada além
-do Visor Zeta para pegar (a energia do visor aparece no Q-LINK). Ele só tem a
+do Visor Zeta para pegar (a energia do visor aparece no Q-LINK). Ele não tem
+QPS: com o visor ligado, o próprio visor mede o labirinto ao redor e desenha o
+mapa, gastando energia. Ele só tem a
 sanidade e o microfone (mutado ou não). Os dois conversam por voz pela mesma
 conexão.
 
@@ -184,6 +186,9 @@ QPS, `E` pega e bebe a Almond Water (e abre o caderno do lobby), `Z` alterna o
 Visor Zeta, `X` executa um salto de fase e `P` pausa o stream. No headset, os controladores usam
 laser para apontar ao console e o gatilho mede o estado. Com as mãos, o Visor Zeta
 liga e desliga com as duas mãos nas laterais da cabeça, como quem baixa um óculos.
+Com o visor ligado no VR, o mapa do QPS e o circuito quântico aparecem na parte
+de baixo do campo de visão. No desktop, `H` e `M` mostram o Q-LINK e o mapa como
+painéis fixos na tela, ao lado do painel do circuito.
 
 Após a medição, o QPS revela uma posição de escadas válida no mapa. Ao entrar
 no volume de chegada, o jogo salva o andar concluído, aplica uma transição e
