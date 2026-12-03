@@ -196,7 +196,7 @@ AFRAME.registerComponent('qps-map', {
 
   draw() {
     // Duo, operador com o QPS: o mapa é o do labirinto do explorador (operator-lobby.js).
-    if (window.quantumCoop?.role === 'operator' && window.quantumPlayer?.hasQps && window.quantumOperatorQps) {
+    if (window.quantumCoop?.role === 'operator' && window.quantumPlayer?.qpsLinked && window.quantumOperatorQps) {
       window.quantumOperatorQps(this.canvas);
       this.texture.needsUpdate = true;
       return;
@@ -229,8 +229,9 @@ AFRAME.registerComponent('qps-map', {
       ctx.font = `18px ${MAP_MONO}`;
       ctx.fillStyle = MAP_DIM;
       if (window.quantumCoop?.role === 'operator') {
-        ctx.fillText('Pegue o QPS na ESTAÇÃO 3: ele', pad, height / 2);
-        ctx.fillText('mostra o mapa do explorador.', pad, height / 2 + 28);
+        const holding = window.quantumPlayer?.hasQps;
+        ctx.fillText(holding ? 'Conecte o QPS no computador' : 'Pegue o QPS na mesa perto do PC', pad, height / 2);
+        ctx.fillText(holding ? 'do balcão para ver o explorador.' : 'conecte no computador.', pad, height / 2 + 28);
       } else if (window.quantumCoop?.active) {
         ctx.fillText('Ligue o Visor Zeta: ele mede', pad, height / 2);
         ctx.fillText('ao seu redor (gasta energia).', pad, height / 2 + 28);

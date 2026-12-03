@@ -9,7 +9,7 @@ import { normalizeRoomCode } from './coop-net.js?v=20261202-relay2';
 import { COOP } from './coop-world.js?v=20261202-duo2';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261202-duo1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261202-lobby1';
-import './operator-corridor.js?v=20261203-fnaf1';
+import './operator-corridor.js?v=20261203-tut2';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const $ = (id) => document.getElementById(id);
@@ -18,7 +18,14 @@ const $ = (id) => document.getElementById(id);
 // spawn). Botão da varredura no fundo do salão, perto da estação do QPS.
 // Telão: 2,4 m de largura, preso à frente do balcão, de frente para o spawn.
 const MONITOR = { cellX: 3.15, cellZ: 1.95, y: 1.72, width: 2.4, rotation: -90 };
-const STATION = { x: 3, z: 10 };
+// Totem da VARREDURA onde ficava a mesa do QPS (parede esquerda, fundo); ele
+// ocupa as duas células da mesa antiga.
+const STATION = { x: 1.25, z: 9.6 };
+const STATION_CELLS = [[1, 9], [1, 10]];
+// A mesa do QPS passa a ser a da antiga estação do Q-LINK, mais perto do computador.
+const QPS_DESK = { x: 1.34, z: STATION_Z.qlink, y: 0.728 };
+// O telão de slides sai da frente da janela (parede do fundo) para a parede esquerda.
+const SLIDES_CELL_Z = 7.2;
 // Tamanho lógico do desenho; a textura tem 1,6x mais pixels para ficar nítida
 // no headset.
 const CANVAS_W = 1280;
@@ -295,8 +302,6 @@ AFRAME.registerComponent('operator-lobby', {
     this.monitor.object3D.rotation.set(0, THREE.MathUtils.degToRad(MONITOR.rotation), 0);
     this.station.object3D.position.set(at(STATION.x), 0, at(STATION.z));
     this.mic.object3D.position.set(at(MIC.cellX), 0, at(MIC.cellZ));
-    // O pedestal é sólido (como os móveis do lobby).
-    if (Array.isArray(world.maze[STATION.z])) world.maze[STATION.z][STATION.x] = 'F';
     this.hideWelcomeSign();
   },
 
@@ -309,9 +314,39 @@ AFRAME.registerComponent('operator-lobby', {
     });
     // As paredes de treino (salto de fase e visor) também não servem no duo.
     document.querySelectorAll('[training-wall]').forEach((el) => el.parentNode?.removeChild(el));
-    // Só a mesa do QPS fica (é ele que liga o mapa do explorador).
-    keepStations([STATION_Z.qps]);
+    // Só uma mesa fica: a da antiga estação do Q-LINK, perto do computador,
+    // agora com o QPS (é ele que, conectado no computador, liga o mapa).
+    keepStations([STATION_Z.qlink]);
     document.querySelectorAll('[data-item="qlink"], [data-item="visor"]').forEach((el) => el.remove());
+    const world = window.quantumWorld;
+    if (!world) return;
+    const at = (cell) => world.origin + cell * world.cellSize;
+    // O pedestal da varredura é sólido (como os móveis do lobby).
+    STATION_CELLS.forEach(([x, z]) => { if (Array.isArray(world.maze[z])) world.maze[z][x] = 'F'; });
+    const qps = document.querySelector('[data-item="qps"]');
+    if (qps && !qps.dataset.consumed && qps.dataset.operatorDesk !== 'true') {
+      qps.dataset.operatorDesk = 'true';
+      qps.setAttribute('position', { x: at(QPS_DESK.x), y: QPS_DESK.y, z: at(QPS_DESK.z) });
+    }
+    document.querySelectorAll('[terminal-panel]').forEach((el) => {
+      const panel = el.getAttribute('terminal-panel');
+      if (!/ESTAÇÃO 3/.test(panel?.title || '') || el.dataset.operatorDesk === 'true') return;
+      el.dataset.operatorDesk = 'true';
+      const position = el.getAttribute('position');
+      el.setAttribute('position', { x: position.x, y: position.y, z: at(QPS_DESK.z) });
+      el.setAttribute('terminal-panel', {
+        title: 'QPS // TUTORIAL',
+        subtitle: 'O CHIP QUÂNTICO',
+        body: 'O chip é o QPS. Ele mede o labirinto do explorador.\\n\\n1. Pegue o chip nesta mesa.\\n2. Conecte no COMPUTADOR do balcão (clique, E ou encoste a mão).\\n3. O telão e o seu pulso direito (desktop: M) mostram o mapa do explorador.',
+      });
+    });
+    const slides = document.querySelector('[quantum-slides]');
+    if (slides && slides.dataset.operatorWall !== 'true') {
+      slides.dataset.operatorWall = 'true';
+      const y = slides.getAttribute('position')?.y ?? 1.6;
+      slides.setAttribute('position', { x: at(0.5) + 0.03, y, z: at(SLIDES_CELL_Z) });
+      slides.setAttribute('rotation', { x: 0, y: 90, z: 0 });
+    }
   },
 
   distanceToButton() {
@@ -350,7 +385,7 @@ AFRAME.registerComponent('operator-lobby', {
     this.updateAvatars(time);
     if (time - this.lastDraw < REDRAW_MS) return;
     this.lastDraw = time;
-    if (window.quantumWorld?.maze[STATION.z]?.[STATION.x] !== 'F') this.placeInLobby(true);
+    if (window.quantumWorld?.maze[STATION_CELLS[0][1]]?.[STATION_CELLS[0][0]] !== 'F') this.placeInLobby(true);
     this.hideWelcomeSign();
     this.drawMonitor(performance.now());
     this.drawStation(performance.now());
@@ -469,7 +504,7 @@ AFRAME.registerComponent('operator-lobby', {
         ? 'EXPLORADOR CONECTADO — ESPERANDO ELE ENTRAR NO JOGO'
         : 'O EXPLORADOR DIGITA ESTE CÓDIGO NA TELA INICIAL';
       wrap(ctx, waiting, 680).forEach((line, index) => ctx.fillText(line, 400, 520 + index * 38));
-    } else if (!window.quantumPlayer?.gear?.qps) {
+    } else if (!window.quantumPlayer?.qpsLinked) {
       // O QPS do operador é o que liga o mapa do explorador no telão.
       ctx.fillStyle = 'rgba(0, 0, 0, 0.9)';
       ctx.fillRect(20, 20, mapSize, mapSize);
@@ -479,7 +514,10 @@ AFRAME.registerComponent('operator-lobby', {
       ctx.fillText('SEM SINAL DO QPS', 400, 330);
       ctx.font = '28px "Courier New", monospace';
       ctx.fillStyle = '#d8bc75';
-      wrap(ctx, 'Pegue o QPS na mesa da ESTAÇÃO 3 (parede esquerda): ele liga o mapa do labirinto do explorador aqui e no seu pulso (M no desktop).', 680)
+      const step = window.quantumPlayer?.gear?.qps
+        ? 'PASSO 2 DE 3: conecte o QPS no COMPUTADOR do balcão, aqui ao lado (clique, E ou encoste a mão no VR).'
+        : 'PASSO 1 DE 3: pegue o QPS na mesa da parede esquerda, perto do computador. Depois conecte no COMPUTADOR do balcão para ligar o mapa do explorador aqui.';
+      wrap(ctx, step, 680)
         .forEach((line, index) => ctx.fillText(line, 400, 400 + index * 38));
     }
 

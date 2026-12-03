@@ -45,7 +45,16 @@ const FAST = new URLSearchParams(location.search).get('corredor') === 'rapido';
 // Intervalo entre visitas (ms): 1 a 4 minutos (ou 15 a 35 s no modo de teste).
 const VISIT_GAP = FAST ? [15000, 35000] : [60000, 240000];
 // Luminárias do teto do corredor (em células, ao longo de X).
-const LAMP_CELLS = [2.5, 5.5, 9.5, 13.5, 17];
+const LAMP_CELLS = [2.5, 5.5, 9.5, 13.5, 16];
+// Cortinas de escuridão de través no corredor (em células ao longo de X): da
+// porta para a direita e da janela para a esquerda, cada vez mais escuras; as
+// das pontas são pretas (o corredor some no escuro dos dois lados).
+const CURTAINS = [
+  ...[8.4, 9.8, 11.2, 12.6, 14, 15.4, 16.6].map((cell, index) => ({ cell, off: 0.24 + index * 0.03, on: 0.05 + index * 0.02 })),
+  { cell: 17.5, off: 1, on: 1 },
+  ...[4.2, 3.2, 2.3, 1.5].map((cell, index) => ({ cell, off: 0.22 + index * 0.08, on: 0.05 + index * 0.05 })),
+  { cell: 0.75, off: 1, on: 1 },
+];
 
 // Caixa de um nó (só as malhas visíveis), no espaço local de `space`.
 function localBox(node, space) {
@@ -201,11 +210,12 @@ AFRAME.registerComponent('operator-corridor', {
       root.appendChild(plane);
       return plane;
     });
-    this.curtains = Array.from({ length: 8 }, (_, index) => {
+    // Para o corredor parecer infinito, as duas pontas somem no preto: várias
+    // cortinas cada vez mais escuras e, na ponta, uma totalmente preta.
+    this.curtains = CURTAINS.map((spec) => {
       const curtain = document.createElement('a-plane');
-      const off = index === 7 ? 0.8 : 0.28;
-      curtain.setAttribute('material', `shader: flat; color: #000000; transparent: true; opacity: ${off}; depthWrite: false; side: double`);
-      curtain.veil = { off, on: index === 7 ? 0.4 : 0.07 };
+      curtain.setAttribute('material', `shader: flat; color: #000000; transparent: ${spec.off < 1}; opacity: ${spec.off}; depthWrite: false; side: double`);
+      curtain.veil = spec;
       root.appendChild(curtain);
       return curtain;
     });
@@ -695,8 +705,7 @@ AFRAME.registerComponent('operator-corridor', {
     this.curtains.forEach((curtain, index) => {
       curtain.setAttribute('width', hallEnd - z0);
       curtain.setAttribute('height', height);
-      // Os 7 primeiros depois do lobby (para a direita); o último fecha a ponta esquerda.
-      const x = index === 7 ? at(corridor.fromX - 0.1) : at(corridor.toX - 9.6 + index * 1.4);
+      const x = at(curtain.veil.cell);
       curtain.object3D.position.set(x, height / 2, (z0 + hallEnd) / 2);
       curtain.object3D.rotation.set(0, Math.PI / 2, 0);
     });
@@ -710,15 +719,6 @@ AFRAME.registerComponent('operator-corridor', {
     this.lights.forEach((light, index) => {
       light.object3D.position.set(at(index === 0 ? 4 : 11), height - 0.35, laneZ);
     });
-
-    // O telão de slides ficava na parede do fundo, na frente da janela: vai
-    // para a parede esquerda (onde ficavam as mesas do Q-LINK e do visor).
-    const slides = document.querySelector('[quantum-slides]');
-    if (slides) {
-      const y = slides.getAttribute('position')?.y ?? slides.object3D.position.y;
-      slides.setAttribute('position', { x: at(0.5) + 0.03, y, z: at(5.4) });
-      slides.setAttribute('rotation', { x: 0, y: 90, z: 0 });
-    }
 
     // Painel na parede direita, perto do canto da porta, virado para a sala.
     const rightWall = at(7) + size / 2;

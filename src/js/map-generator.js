@@ -186,7 +186,7 @@ export const LOBBY_CORRIDOR = {
   fromX: 1,
   toX: 18,
   doorCell: 6.2,
-  turn: [[18, 14], [18, 15], [17, 15], [1, 14], [1, 15]],
+  turn: [[18, 14], [18, 15], [17, 15]],
 };
 
 export function generateLobbyMap(size = MAZE_SIZE, { corridor = false } = {}) {

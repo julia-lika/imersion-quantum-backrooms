@@ -1,5 +1,8 @@
 // Notebook do briefing sobre a mesa: clicar, apertar E por perto ou encostar a
 // mão (VR) abre o arquivo da agente desaparecida.
+// Tempo de sincronização do QPS do operador (tutorial do duo).
+const LINK_MS = 2500;
+
 AFRAME.registerComponent('lobby-computer', {
   schema: {
     player: { type: 'selector', default: '#player-head' },
@@ -123,9 +126,12 @@ AFRAME.registerComponent('lobby-computer', {
     this.el.appendChild(ring);
   },
 
-  // Duo: no lobby do explorador o computador é o canal com o operador.
+  // Duo: no lobby do explorador o computador é o canal com o operador. No lobby
+  // do OPERADOR ele é o tutorial do QPS: pegar o chip na ESTAÇÃO 3 e conectá-lo
+  // aqui (clique, E ou toque) é o que liga o mapa do explorador no telão.
   story() {
     const coop = window.quantumCoop;
+    if (coop?.active && coop.role === 'operator') return 'operator';
     if (!coop?.active || coop.role !== 'explorer') return 'solo';
     return coop.kind === 'arrival' ? 'arrival' : 'duo';
   },
@@ -147,6 +153,7 @@ AFRAME.registerComponent('lobby-computer', {
           ? 'TRANSMISSÃO ABERTA\nSinal instável...'
           : 'SINAL FRACO ▂▃▁▂\nORIGEM: 5 NÍVEIS ABAIXO\n\n1 TRANSMISSÃO DO OPERADOR',
       },
+      operator: this.operatorScreen(),
       arrival: {
         title: 'CANAL SEGURO',
         subtitle: 'OPERADOR',
@@ -160,6 +167,80 @@ AFRAME.registerComponent('lobby-computer', {
       blink: true,
     });
     this.screenTexture.needsUpdate = true;
+  },
+
+  operatorStep() {
+    const player = window.quantumPlayer;
+    if (player?.qpsLinked) return 'done';
+    if (this.linking) return 'linking';
+    return player?.gear?.qps ? 'connect' : 'pick';
+  },
+
+  operatorScreen() {
+    const step = this.operatorStep();
+    if (step === 'linking') {
+      const progress = Math.min(1, (performance.now() - this.linkStart) / LINK_MS);
+      const filled = Math.round(progress * 12);
+      return {
+        title: 'TERMINAL DO OPERADOR',
+        subtitle: 'QPS',
+        body: `SINCRONIZANDO QPS...\n[${'█'.repeat(filled)}${'░'.repeat(12 - filled)}] ${Math.round(progress * 100)}%\n\nBUSCANDO O EXPLORADOR`,
+      };
+    }
+    const bodies = {
+      pick: 'TUTORIAL // PASSO 1 DE 3\n\nQPS NÃO DETECTADO\nPEGUE O CHIP NA MESA\nDA PAREDE ESQUERDA',
+      connect: 'TUTORIAL // PASSO 2 DE 3\n\nQPS DETECTADO NA SUA MÃO\n> CLIQUE PARA CONECTAR',
+      done: 'TUTORIAL // CONCLUÍDO\n\nQPS CONECTADO ●\nMAPA DO EXPLORADOR NO TELÃO\nE NO SEU PULSO (M)',
+    };
+    return { title: 'TERMINAL DO OPERADOR', subtitle: 'QPS', body: bodies[step] };
+  },
+
+  // Painel do tutorial do operador, com o passo atual marcado.
+  operatorMessage() {
+    const step = this.operatorStep();
+    const order = ['pick', 'connect', 'linking', 'done'];
+    const at = order.indexOf(step);
+    const mark = (index) => (at > index || step === 'done' ? '[X]' : at === index || (index === 1 && step === 'linking') ? '[>]' : '[ ]');
+    const lines = [
+      'O QPS é o chip que mede o labirinto. Conectado a este terminal, ele manda o mapa do EXPLORADOR para o telão e para o seu pulso.',
+      '',
+      `${mark(0)} 1. Pegue o QPS na mesa da parede esquerda, aqui perto (desktop: chegue perto; VR: estenda a mão).`,
+      `${mark(1)} 2. Volte aqui e conecte o QPS: clique no computador, aperte E ou encoste a mão (VR).`,
+      `${step === 'done' ? '[X]' : '[ ]'} 3. Olhe o telão: o labirinto do explorador aparece nele e no seu pulso direito (desktop: M).`,
+      '',
+      step === 'done'
+        ? 'Pronto. Guie o explorador pela voz, use a VARREDURA no fundo do salão e vigie a porta do corredor.'
+        : step === 'linking' ? 'Sincronizando... não saia de perto.' : 'Sem o QPS conectado o telão fica sem sinal.',
+    ];
+    return {
+      title: 'TUTORIAL // QPS DO OPERADOR',
+      subtitle: step === 'done' ? 'CONCLUÍDO' : `PASSO ${Math.min(3, at === 3 ? 3 : at === 2 ? 2 : at + 1)} DE 3`,
+      body: lines.join('\\n'),
+      footer: '> TOQUE OU CLIQUE NO COMPUTADOR PARA FECHAR',
+      width: 1.4,
+      height: 1.1,
+      fontSize: 25,
+      blink: false,
+    };
+  },
+
+  // Conecta o QPS: alguns segundos de sincronização e o mapa liga.
+  finishLink() {
+    this.linking = false;
+    if (window.quantumPlayer) window.quantumPlayer.qpsLinked = true;
+    this.playClick();
+    this.el.sceneEl.emit('operator-qps-linked');
+    this.refreshMessage();
+  },
+
+  refreshMessage() {
+    const story = this.story();
+    const config = this.messageFor(story);
+    const key = `${story}:${story === 'operator' ? this.operatorStep() : ''}`;
+    if (key === this.messageKey) return;
+    this.messageKey = key;
+    this.messageStory = story;
+    this.message.setAttribute('terminal-panel', config);
   },
 
   buildMessage() {
@@ -223,6 +304,7 @@ AFRAME.registerComponent('lobby-computer', {
         blink: false,
       };
     }
+    if (story === 'operator') return this.operatorMessage();
     return this.soloMessage;
   },
 
@@ -239,14 +321,15 @@ AFRAME.registerComponent('lobby-computer', {
     if (now - this.lastToggle < 800) return;
     this.lastToggle = now;
     if (!silent) this.playClick();
-    this.open = !this.open;
-    if (this.open) {
-      const story = this.story();
-      if (story !== this.messageStory) {
-        this.messageStory = story;
-        this.message.setAttribute('terminal-panel', this.messageFor(story));
-      }
+    // Operador com o QPS na mão: o toque conecta (e abre o tutorial).
+    if (!silent && this.story() === 'operator' && this.operatorStep() === 'connect') {
+      this.linking = true;
+      this.linkStart = now;
+      this.el.sceneEl.emit('interaction-hint', { text: 'CONECTANDO O QPS — sincronizando com o explorador...' });
+      this.open = false;
     }
+    this.open = !this.open;
+    if (this.open) this.refreshMessage();
     this.message.object3D.visible = this.open;
     this.ring.object3D.visible = !this.open;
     this.drawScreen();
@@ -266,9 +349,11 @@ AFRAME.registerComponent('lobby-computer', {
   },
 
   tick(time) {
-    if (time - (this.lastScreenDraw || 0) > 500) {
+    if (this.linking && performance.now() - this.linkStart >= LINK_MS) this.finishLink();
+    if (time - (this.lastScreenDraw || 0) > (this.linking ? 150 : 500)) {
       this.lastScreenDraw = time;
       this.drawScreen();
+      if (this.open) this.refreshMessage();
     }
     const tracker = this.data.rig?.components['xr-hands'];
     this.el.object3D.getWorldPosition(this.world);
