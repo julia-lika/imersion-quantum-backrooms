@@ -21,7 +21,7 @@ import {
   tickSurvival,
   toggleVisor as toggleVisorState,
 } from './survival-state.js?v=20261127-campaign1';
-import { SeamlessLoop } from './seamless-loop.js?v=20261203-loop1';
+import { SeamlessLoop } from './seamless-loop.js?v=20261203-pg2';
 import { startPosition } from './maze-physics.js?v=20261201-poolmap1';
 import {
   AGENT_MESSAGE,

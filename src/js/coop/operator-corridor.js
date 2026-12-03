@@ -12,9 +12,9 @@
 // Em minutos aleatórios um partygoer vem pelo corredor até a porta. Ele só vai
 // embora se a porta ficar fechada por 10 s seguidos enquanto ele está lá. Se
 // chegar à porta aberta, fica parado no vão encarando o operador e o telão perde
-// o sinal (interferência) até a porta ser fechada pelos 10 s.
+// um pouco do sinal (estática leve por cima do mapa) até a porta ser fechada pelos 10 s.
 // ?corredor=rapido: primeira visita em ~15 s e as seguintes a cada ~30 s (testes).
-import { SeamlessLoop } from '../seamless-loop.js?v=20261203-loop1';
+import { SeamlessLoop } from '../seamless-loop.js?v=20261203-pg2';
 
 const DOOR_MODEL = 'url(assets/models/operator-doorframe.glb)';
 const BUTTON_MODEL = 'url(assets/models/retro-button.glb)';
@@ -42,10 +42,10 @@ const CLOSED_TO_LEAVE_MS = 10000;
 const DOOR_HEIGHT = 2.22;
 const FACADE_DEPTH = 0.1;
 const FAST = new URLSearchParams(location.search).get('corredor') === 'rapido';
-// Primeira visita logo depois que o explorador começa a jogar (20 a 40 s) e,
-// depois, uma a cada 45 s a 2 min (ou 15 a 35 s no modo de teste).
-const FIRST_VISIT = FAST ? [8000, 12000] : [20000, 40000];
-const VISIT_GAP = FAST ? [15000, 35000] : [45000, 120000];
+// Primeira visita logo depois que o explorador começa a jogar (10 a 20 s) e,
+// depois, uma a cada 20 a 50 s (ou 15 a 35 s no modo de teste).
+const FIRST_VISIT = FAST ? [8000, 12000] : [10000, 20000];
+const VISIT_GAP = FAST ? [15000, 35000] : [20000, 50000];
 // Luminárias do teto do corredor (em células, ao longo de X).
 const LAMP_CELLS = [2.5, 5.5, 9.5, 13.5, 16];
 // Cortinas de escuridão de través no corredor (em células ao longo de X): da
@@ -403,13 +403,17 @@ AFRAME.registerComponent('operator-corridor', {
 
   // Som da criatura enquanto ela vem pelo corredor (mais alto quanto mais perto).
   playApproach() {
-    if (!this.approach) {
-      this.approach = new Audio(APPROACH_SOUND);
-      this.approach.loop = true;
-    }
-    this.approach.currentTime = 0;
-    this.approach.volume = 0.35;
+    // Web Audio (como o som ambiente): toca mesmo sem um clique recente, em
+    // loop sem emenda, e já fica carregado desde o lobby (preloadApproach).
+    this.preloadApproach();
+    this.approach.volume = 0.6;
     this.approach.play().catch(() => {});
+  },
+
+  preloadApproach() {
+    if (this.approach) return;
+    this.approach = new SeamlessLoop(APPROACH_SOUND, 0.6);
+    this.approach.preload();
   },
 
   playSound(key, url, volume) {
@@ -528,7 +532,7 @@ AFRAME.registerComponent('operator-corridor', {
       if (this.approach) {
         const t = this.monsterS / Math.max(0.01, this.pathLength);
         // Porta fechada abafa o som.
-        this.approach.volume = Math.min(1, (0.3 + 0.7 * t) * (this.doorClosed ? 0.45 : 1));
+        this.approach.volume = Math.min(1, (0.6 + 0.4 * t) * (this.doorClosed ? 0.6 : 1));
       }
       if (this.monsterS >= this.pathLength) {
         this.monsterState = 'door';
@@ -536,7 +540,7 @@ AFRAME.registerComponent('operator-corridor', {
         if (!this.doorClosed) this.scare();
       }
     } else if (this.monsterState === 'door') {
-      // Parado no vão: com a porta aberta, o telão perde o sinal.
+      // Parado no vão: com a porta aberta, o telão pega estática leve.
       this.setThreat(!this.doorClosed);
     } else if (this.monsterState === 'leaving') {
       this.monsterS -= MONSTER_SPEED * 1.4 * dt;
@@ -561,7 +565,7 @@ AFRAME.registerComponent('operator-corridor', {
   scare() {
     this.el.sceneEl.emit('screen-effect', { type: 'flash', color: '#000000', duration: 900, peak: 0.7 });
     this.setThreat(true);
-    hint('ELE ESTÁ NA PORTA — o telão perdeu o sinal. Feche a porta (botão vermelho) e segure 10 s');
+    hint('ELE ESTÁ NA PORTA — o telão está com interferência. Feche a porta (botão vermelho) e segure 10 s');
   },
 
   setThreat(on) {
@@ -995,7 +999,10 @@ AFRAME.registerComponent('operator-corridor', {
   updateAmbience() {
     if (this.data.guest) return;
     const on = Boolean(window.quantumPlayer?.active && window.quantumPlayer.floor === 0);
-    if (on && !this.ambience) this.ambience = new SeamlessLoop(AMBIENCE_SOUND, 0.4);
+    if (on && !this.ambience) {
+      this.ambience = new SeamlessLoop(AMBIENCE_SOUND, 0.4);
+      this.preloadApproach();
+    }
     if (!this.ambience) return;
     if (on && this.ambience.paused) this.ambience.play().catch(() => {});
     else if (!on && !this.ambience.paused) this.ambience.pause();

@@ -334,7 +334,7 @@ AFRAME.registerComponent('lobby-computer', {
           '1. BOTÃO VERMELHO: fecha a porta de ferro. Com ele na porta, segure fechada por 10 segundos seguidos e ele vai embora. Ele vai esmurrar a porta enquanto isso.',
           '2. BOTÃO BRANCO: acende o corredor. Serve para ver se tem alguém vindo.',
           '3. ENERGIA: porta fechada e luz acesa gastam a mesma reserva do Visor Zeta do explorador. Se zerar, a porta abre e a luz apaga. Não deixe ligado à toa.',
-          '4. Se ele chegar com a porta aberta, o telão perde o sinal até você fechar a porta pelos 10 segundos.',
+          '4. Se ele chegar com a porta aberta, o telão pega interferência (estática) até você fechar a porta pelos 10 segundos.',
           '',
           'O painel fica na parede direita, perto da porta. Desktop: clique ou E olhando para o botão. VR: encoste a mão.',
           '',

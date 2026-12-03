@@ -78,6 +78,11 @@ export class SeamlessLoop {
     this.fallback = null;
   }
 
+  // Baixa e prepara o som antes da hora de tocar (o primeiro play sai na hora).
+  preload() {
+    if (audioContext()) load(this.url).catch(() => {});
+  }
+
   get paused() {
     return !this.wanted;
   }

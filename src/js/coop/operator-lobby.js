@@ -9,7 +9,7 @@ import { normalizeRoomCode } from './coop-net.js?v=20261202-relay2';
 import { COOP } from './coop-world.js?v=20261202-duo2';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261203-hazmat1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261202-lobby1';
-import './operator-corridor.js?v=20261203-pg1';
+import './operator-corridor.js?v=20261203-pg3';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const $ = (id) => document.getElementById(id);
@@ -565,7 +565,7 @@ AFRAME.registerComponent('operator-lobby', {
         ? 'PASSO 2: CONECTE O QPS NO COMPUTADOR DO BALCÃO'
         : 'PASSO 1: PEGUE O QPS NA MESA DA PAREDE ESQUERDA';
       drawStatic(ctx, 20, 20, mapSize, mapSize, 'SEM SINAL DO QPS', step);
-    } else if (window.coopCorridorThreat) drawStatic(ctx, 20, 20, mapSize, mapSize, 'INTERFERÊNCIA');
+    } else if (window.coopCorridorThreat) drawInterference(ctx, 20, 20, mapSize, mapSize);
 
     const playing = host.playing();
     if (!playing) {
@@ -809,7 +809,7 @@ function drawExplorerQps(canvas) {
   ctx.fillText(state ? phaseName(state.floor).toUpperCase() : 'SEM SALA', pad, pad + 36);
   const size = width - pad * 2;
   if (state) drawOperatorMap(ctx, state, { x: pad, y: pad + 72, size }, performance.now());
-  if (window.coopCorridorThreat) drawStatic(ctx, pad, pad + 72, size, size);
+  if (window.coopCorridorThreat) drawInterference(ctx, pad, pad + 72, size, size);
   ctx.textBaseline = 'alphabetic';
   if (!host?.playing()) {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
@@ -825,7 +825,32 @@ function drawExplorerQps(canvas) {
   ctx.fillText('violeta = parede em superposição (%)', pad, height - pad);
 }
 
-// Interferência: o partygoer parado na porta aberta do corredor corta o sinal.
+// Interferência: o partygoer parado na porta aberta do corredor. O mapa
+// continua aparecendo, só com uma estática leve por cima e um aviso pequeno.
+function drawInterference(ctx, x, y, w, h) {
+  ctx.save();
+  const step = Math.max(4, Math.round(w / 120));
+  for (let py = y; py < y + h; py += step) {
+    for (let px = x; px < x + w; px += step) {
+      if (Math.random() > 0.35) continue;
+      const v = Math.floor(Math.random() * 255);
+      ctx.fillStyle = `rgba(${v}, ${v}, ${v}, 0.22)`;
+      ctx.fillRect(px, py, step, step);
+    }
+  }
+  // Uma faixa clara que desce devagar, como num monitor velho.
+  const band = y + ((performance.now() / 12) % h);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.07)';
+  ctx.fillRect(x, band, w, Math.max(6, h / 30));
+  ctx.fillStyle = '#ff5a4e';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.font = `bold ${Math.round(w / 34)}px "Courier New", monospace`;
+  ctx.fillText('INTERFERÊNCIA — FECHE A PORTA', x + 12, y + 10);
+  ctx.restore();
+}
+
+// Tela sem sinal (QPS ainda não conectado).
 function drawStatic(ctx, x, y, w, h, label = 'SEM SINAL', detail = 'FECHE A PORTA DO CORREDOR') {
   ctx.save();
   ctx.fillStyle = '#0b0b0a';
