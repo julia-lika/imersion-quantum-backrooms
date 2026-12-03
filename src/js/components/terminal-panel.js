@@ -160,8 +160,19 @@
 
     update() {
       const { width, height, resolution } = this.data;
+      const canvasHeight = Math.round(resolution * (height / width));
+      // Mudou o tamanho do canvas depois de enviado à GPU: a textura antiga não
+      // aceita o tamanho novo (o painel ficava com o texto anterior). Cria outra.
+      const resized = this.canvas.width !== resolution || this.canvas.height !== canvasHeight;
+      if (resized && this.drawn) {
+        this.texture.dispose();
+        this.texture = new THREE.CanvasTexture(this.canvas);
+        if ('colorSpace' in this.texture) this.texture.colorSpace = THREE.SRGBColorSpace;
+        this.material.map = this.texture;
+        this.material.needsUpdate = true;
+      }
       this.canvas.width = resolution;
-      this.canvas.height = Math.round(resolution * (height / width));
+      this.canvas.height = canvasHeight;
       this.mesh.scale.set(width, height, 1);
       this.draw();
     },
@@ -171,6 +182,7 @@
       const body = this.data.body.replace(/\\n/g, '\n');
       drawTerminal(this.canvas, { ...this.data, body });
       this.texture.needsUpdate = true;
+      this.drawn = true;
     },
 
     tick(time) {

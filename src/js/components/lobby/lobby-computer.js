@@ -136,6 +136,14 @@ AFRAME.registerComponent('lobby-computer', {
     return coop.kind === 'arrival' ? 'arrival' : 'duo';
   },
 
+  // Rodapé da tela do notebook: com vários arquivos, diz como passar de um para o outro.
+  screenFooter(story) {
+    const count = this.filesFor(story).length;
+    if (!this.open) return count > 1 ? `> ${count} ARQUIVOS — CLIQUE OU APERTE E` : '> CLIQUE OU APERTE E';
+    const index = this.fileIndex || 0;
+    return index < count - 1 ? `> CLIQUE: ARQUIVO ${index + 2}/${count}` : '> CLIQUE PARA FECHAR';
+  },
+
   drawScreen() {
     const story = this.story();
     const screens = {
@@ -162,7 +170,7 @@ AFRAME.registerComponent('lobby-computer', {
     };
     window.drawTerminal(this.screenCanvas, {
       ...screens[story],
-      footer: this.open ? '> CLIQUE PARA FECHAR' : '> CLIQUE OU APERTE E',
+      footer: this.screenFooter(story),
       fontSize: 28,
       blink: true,
     });
@@ -233,6 +241,15 @@ AFRAME.registerComponent('lobby-computer', {
     this.refreshMessage();
   },
 
+  // Aviso na tela: qual arquivo está aberto e como ir para o próximo.
+  announceFile(files) {
+    if (files.length < 2) return;
+    const index = this.fileIndex || 0;
+    const name = files[index].title;
+    const next = index < files.length - 1 ? 'clique de novo no computador (ou no painel) para o próximo' : 'clique de novo para fechar';
+    this.el.sceneEl.emit('interaction-hint', { text: `ARQUIVO ${index + 1} DE ${files.length}: ${name} — ${next}` });
+  },
+
   refreshMessage() {
     const story = this.story();
     const config = this.messageFor(story);
@@ -267,6 +284,9 @@ AFRAME.registerComponent('lobby-computer', {
     this.message.setAttribute('terminal-panel', this.soloMessage);
     this.message.setAttribute('visible', false);
     this.message.setAttribute('position', '0 0.75 0');
+    // Clicar no próprio painel também passa para o próximo arquivo.
+    this.message.classList.add('clickable');
+    this.message.addEventListener('click', () => { if (this.open) this.toggle(); });
     this.el.appendChild(this.message);
   },
 
@@ -291,9 +311,7 @@ AFRAME.registerComponent('lobby-computer', {
           '',
           'Pegue o Visor Zeta na mesa, escute a minha voz e não pare. Leia o próximo arquivo: você precisa saber o que me cerca.',
         ].join('\\n'), { height: 1.25, fontSize: 24 }),
-        panel('ARQUIVO 2 // CONFIDENCIAL', 'ENTIDADES', [
-          'ARQUIVO 2 // PARTYGOERS (SMILERS)',
-          '',
+        panel('ARQUIVO // PARTYGOERS (SMILERS)', 'CONFIDENCIAL', [
           'Entidades altas, amarelas, com um sorriso largo pintado no rosto e às vezes um balão na mão. Parecem festeiros. Não são.',
           '',
           'Andam devagar pelos corredores escuros e somem quando alguém olha direto. Sempre voltam. Batem nas portas até elas cederem, e o eco das pancadas dura muito depois de pararem.',
@@ -311,8 +329,6 @@ AFRAME.registerComponent('lobby-computer', {
       return [
         this.operatorMessage(),
         panel('TUTORIAL // PORTA DO CORREDOR', 'PARTYGOERS', [
-          'ARQUIVO 2 // A PORTA E OS PARTYGOERS',
-          '',
           'Do outro lado da porta passa um corredor que não acaba. De tempos em tempos um partygoer vem por ele (você vai ouvir os gritos chegando).',
           '',
           '1. BOTÃO VERMELHO: fecha a porta de ferro. Com ele na porta, segure fechada por 10 segundos seguidos e ele vai embora. Ele vai esmurrar a porta enquanto isso.',
@@ -324,7 +340,7 @@ AFRAME.registerComponent('lobby-computer', {
           '',
           'O explorador está atrás do REPELENTE DE SORRISOS, na quinta fase. Quando ele chegar com o spray, os partygoers vão embora de vez.',
         ].join('\\n'), { height: 1.3, fontSize: 23 }),
-        panel('ARQUIVO 3 // CONFIDENCIAL', 'BACKROOMS BACTERIA', [
+        panel('ARQUIVO // BACKROOMS BACTERIA', 'CONFIDENCIAL', [
           'ENTIDADE: BACTERIA (BACKROOMS BACTERIA)',
           '',
           'A caçadora do Level 0. Alta e magra, toda preta, com braços e pernas compridos demais e movimentos que travam e saltam como um vídeo corrompido. Dizem que começou como algo minúsculo, uma colônia na umidade do carpete, e cresceu.',
@@ -348,7 +364,8 @@ AFRAME.registerComponent('lobby-computer', {
     const footer = files.length > 1
       ? `> ARQUIVO ${index + 1}/${files.length} — ${last ? 'TOQUE OU CLIQUE PARA FECHAR' : 'TOQUE OU CLIQUE PARA O PRÓXIMO ARQUIVO'}`
       : '> TOQUE OU CLIQUE NO COMPUTADOR PARA FECHAR';
-    return { ...file, footer };
+    const title = files.length > 1 ? `[${index + 1}/${files.length}] ${file.title}` : file.title;
+    return { ...file, title, footer };
   },
 
   // Clique do mouse ao mexer no computador (clique, E ou toque no VR).
@@ -376,12 +393,15 @@ AFRAME.registerComponent('lobby-computer', {
     if (!silent && this.open && (this.fileIndex || 0) < files.length - 1) {
       this.fileIndex = (this.fileIndex || 0) + 1;
       this.refreshMessage();
+      this.drawScreen();
+      this.announceFile(files);
       return;
     }
     this.open = !this.open;
     if (this.open) {
       this.fileIndex = 0;
       this.refreshMessage();
+      this.announceFile(files);
     }
     this.message.object3D.visible = this.open;
     this.ring.object3D.visible = !this.open;
