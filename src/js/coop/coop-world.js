@@ -44,6 +44,15 @@ export const COOP = {
   cutMinSteps: 3,
   cutMaxSteps: 9,
   scanCooldownMs: 20000,
+  // IA adaptativa: quanto a dupla está indo bem (0 = começo, até skillMax).
+  // Sobe quando a dupla passa rápido de fase com sanidade alta e desce quando
+  // sofre. Com mais habilidade: jogadas mais frequentes, aviso mais curto para
+  // o operador, colapsos mais certeiros, uma parede a mais, cerco desde a fase 1
+  // e contra-ataque logo depois de uma varredura (enquanto ela recarrega).
+  skillMax: 1.5,
+  skillUp: 0.35,
+  skillDown: 0.3,
+  counterAfterScanMs: 5000,
   // Quanto tempo o explorador precisa ficar fora da jaula para ela sumir.
   escapeReleaseMs: 1500,
   // Na hora de descer, o explorador precisa estar perto da porta.
@@ -184,6 +193,7 @@ export function createCoopWorld({
     progressAt: now,
     lastDecision: null,
     stats: null,
+    skill: 0,
     version: 0,
   };
 
@@ -191,10 +201,34 @@ export function createCoopWorld({
     world.version += 1;
   }
 
+  // Pressão da IA agora: a habilidade da dupla mais um bônus se esta fase está
+  // indo rápido e com sanidade alta. Zero quando a dupla está sofrendo.
+  function pressure(at = world.lastNow) {
+    if (stuckSeconds(at) > 45 || world.sanity < 35) return 0;
+    const seconds = phaseSeconds(at);
+    const fast = seconds > 20 && seconds < targetSeconds() * 0.6 && world.sanity > 70 ? 0.3 : 0;
+    return Math.max(0, Math.min(COOP.skillMax, world.skill + fast));
+  }
+
   function gap() {
     const phase = Math.max(1, world.floor);
     const min = Math.max(9000, COOP.moveMinGapMs - COOP.moveGapStepMs * (phase - 1));
-    return min + random() * COOP.moveGapSpreadMs;
+    return (min + random() * COOP.moveGapSpreadMs) * (1 - 0.3 * Math.min(1, pressure()));
+  }
+
+  // Aviso para o operador: encurta com a pressão (menos tempo para reagir).
+  function warnMs(base, at) {
+    return Math.round(base * (1 - 0.35 * Math.min(1, pressure(at))));
+  }
+
+  // Habilidade da dupla, atualizada ao fim de cada fase.
+  function rateFloor(at) {
+    if (world.kind !== 'phase') return;
+    const seconds = phaseSeconds(at);
+    const target = targetSeconds();
+    if (seconds > 0 && seconds < target * 0.8 && world.sanity > 50) world.skill += COOP.skillUp;
+    else if (seconds > target * 1.5 || world.sanity < 30) world.skill -= COOP.skillDown;
+    world.skill = Math.max(0, Math.min(COOP.skillMax, world.skill));
   }
 
   function targetSeconds() {
@@ -339,12 +373,15 @@ export function createCoopWorld({
     if (!here || !door) return { allowed, plans };
     // Misericórdia: travado há muito tempo ou sanidade baixa, a IA só espera.
     if (stuckSeconds(at) > 60 || world.sanity < 25) return { allowed, plans };
-    const maxWalls = Math.min(3, world.floor);
+    const push = pressure(at);
+    const maxWalls = Math.min(3, world.floor) + (push >= 1 ? 1 : 0);
     RL_ACTIONS.forEach((action, index) => {
       if (!action.band) return;
       if (world.aiWalls.length >= maxWalls) return;
       const found = planBlock(world.maze, here, door, { protectedCells: protectedCells(), band: action.band, all: true });
       if (!found.length) return;
+      // Com pressão, prevê a rota: prefere cortar onde o explorador está olhando.
+      if (push > 0.3) aheadFirst(found, here);
       if (action.split) {
         const second = found.find((option) => option.step !== found[0].step &&
           !option.cells.some((c) => found[0].cells.some((d) => d.x === c.x && d.z === c.z)) &&
@@ -357,8 +394,26 @@ export function createCoopWorld({
       allowed.push(index);
     });
     const cageIndex = RL_ACTIONS.findIndex((action) => action.id === 'cage');
-    if (world.floor >= 2 && world.sanity > 40 && world.stats.cages < world.floor) allowed.push(cageIndex);
+    const cageFloor = push >= 1 ? 1 : 2;
+    const cageLimit = world.floor + (push >= 1 ? 1 : 0);
+    if (world.floor >= cageFloor && world.sanity > 40 && world.stats.cages < cageLimit) allowed.push(cageIndex);
     return { allowed, plans };
+  }
+
+  // Reordena os cortes: primeiro os que ficam à frente do olhar do explorador.
+  function aheadFirst(found, here) {
+    const dx = world.explorer?.dirX || 0;
+    const dz = world.explorer?.dirZ || 0;
+    const length = Math.hypot(dx, dz);
+    if (length < 0.1) return;
+    const score = (option) => {
+      const cell = option.cells[0];
+      const vx = cell.x - here.x;
+      const vz = cell.z - here.z;
+      const ahead = (vx * dx + vz * dz) / (length * Math.max(1, Math.hypot(vx, vz)));
+      return (option.detour - option.width) + ahead * 3;
+    };
+    found.sort((a, b) => score(b) - score(a));
   }
 
   // Próxima jogada: a IA aprende com a anterior e escolhe outra.
@@ -393,20 +448,24 @@ export function createCoopWorld({
       world.nextMoveAt = at + gap() / 2;
       return;
     }
+    const boost = 0.04 * pressure(at);
+    const p = Math.min(0.95, def.p + boost);
     if (def.id === 'cage') {
-      world.pending.push({ kind: 'cage', action: def.id, p: def.p, label: labelAt(here), at: at + COOP.cageWarnMs, since: at, options: [], cells: [] });
-      events.push({ type: 'warn', kind: 'cage', label: labelAt(here), ms: COOP.cageWarnMs, p: def.p });
+      const ms = warnMs(COOP.cageWarnMs, at);
+      world.pending.push({ kind: 'cage', action: def.id, p, label: labelAt(here), at: at + ms, since: at, options: [], cells: [] });
+      events.push({ type: 'warn', kind: 'cage', label: labelAt(here), ms, p });
       bump();
       return;
     }
     const chosen = plans.get(action);
-    const share = def.split ? def.p / chosen.length : def.p;
+    const share = def.split ? p / chosen.length : p;
     const opts = chosen.map((plan) => ({ cells: plan.cells, p: share, label: labelAt(plan.cells[0]), detour: plan.detour }));
     const label = opts.map((o) => o.label).join(' ou ');
+    const ms = warnMs(COOP.blockWarnMs, at);
     world.pending.push({
-      kind: 'block', action: def.id, label, options: opts, cells: opts.flatMap((o) => o.cells), at: at + COOP.blockWarnMs, since: at,
+      kind: 'block', action: def.id, label, options: opts, cells: opts.flatMap((o) => o.cells), at: at + ms, since: at,
     });
-    events.push({ type: 'warn', kind: 'block', label, ms: COOP.blockWarnMs, split: Boolean(def.split), p: def.p });
+    events.push({ type: 'warn', kind: 'block', label, ms, split: Boolean(def.split), p });
     bump();
   }
 
@@ -490,6 +549,10 @@ export function createCoopWorld({
       return phaseSeconds(at);
     },
 
+    pressure(at) {
+      return pressure(at);
+    },
+
     update(at) {
       world.lastNow = at;
       const events = [];
@@ -553,6 +616,11 @@ export function createCoopWorld({
       world.pending = [];
       if (releaseCage()) events.push({ type: 'released', reason: 'scan' });
       world.nextMoveAt = Math.max(world.nextMoveAt, at + gap());
+      // IA esperta: a varredura vai ficar recarregando, então ela ataca logo.
+      if (pressure(at) >= 0.5) {
+        world.nextMoveAt = at + COOP.counterAfterScanMs + random() * 2000;
+        events.push({ type: 'counter' });
+      }
       events.push({ type: 'scanned' });
       return { ok: true, events };
     },
@@ -561,6 +629,7 @@ export function createCoopWorld({
       const door = doorCell();
       if (world.kind === 'arrival' || !door || !world.explorer) return false;
       if (Math.hypot(world.explorer.x - door.x, world.explorer.z - door.z) > COOP.stairsRadius) return false;
+      rateFloor(at);
       const next = world.floor + 1;
       loadFloor(next, phaseKind(next) === 'phase' ? (drawBits(next) || '010110101100') : '000000000000', at);
       world.explorer = null;
@@ -569,6 +638,7 @@ export function createCoopWorld({
 
     // Sanidade zerada: volta ao começo da fase atual (mesmo labirinto).
     restart(at) {
+      world.skill = Math.max(0, world.skill - COOP.skillDown);
       const bits = world.bitstring;
       loadFloor(world.floor, bits, at);
       world.explorer = null;

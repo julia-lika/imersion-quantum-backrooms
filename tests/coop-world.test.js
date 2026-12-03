@@ -201,3 +201,19 @@ test('a IA aprende durante a fase (recompensa entre decisões)', () => {
   assert.ok(learned > 0);
   assert.ok(Object.keys(world.agent.table()).length > 0);
 });
+
+test('IA adaptativa: dupla indo bem aumenta a pressão (aviso mais curto e contra-ataque após a varredura)', async () => {
+  const { createCoopWorld, COOP } = await import('../src/js/coop/coop-world.js');
+  const world = createCoopWorld({ floor: 1, random: () => 0.5 });
+  assert.equal(world.pressure(0), 0, 'começa sem pressão');
+  world.state.skill = 1.2;
+  world.setExplorer({ x: 1, z: 1, dirX: 1, dirZ: 0 }, null, { sanity: 90 });
+  world.startClock(0);
+  assert.ok(world.pressure(1000) >= 1);
+  const scan = world.scan(COOP.firstMoveMs);
+  assert.ok(scan.ok);
+  assert.ok(scan.events.some((event) => event.type === 'counter'), 'a IA contra-ataca enquanto a varredura recarrega');
+  assert.ok(world.state.nextMoveAt - COOP.firstMoveMs <= COOP.counterAfterScanMs + 2000);
+  world.setExplorer({ x: 1, z: 1 }, null, { sanity: 20 });
+  assert.equal(world.pressure(2000), 0, 'com a sanidade baixa a IA alivia');
+});

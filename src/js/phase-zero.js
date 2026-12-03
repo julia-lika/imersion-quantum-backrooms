@@ -230,10 +230,10 @@ function checkDoorMeasurement() {
 
 // Único texto fixo do canto inferior (no lobby). As outras dicas somem em 20 s
 // e, no lobby, este texto volta no lugar delas.
-const SOLO_LOBBY_HINT = 'LOBBY DE TREINAMENTO — pegue os 3 instrumentos nas estações (Q-LINK, Visor Zeta e QPS) e leia a missão no computador da mesa';
-const OPERATOR_HINT = 'OPERADOR — tutorial: pegue o QPS na mesa da parede esquerda (perto do computador) e conecte no COMPUTADOR do balcão para ligar o mapa do explorador no telão. A VARREDURA fica no fundo do salão: corra até lá e aperte (E, clique ou encoste a mão no VR). O microfone liga e desliga no botão ao lado do telão (ou V)';
-const DUO_LOBBY_HINT = 'SEU LOBBY — há uma transmissão do operador e um arquivo no computador da mesa. Pegue o Visor Zeta e siga pela porta: são 5 fases até a sala dele, e o REPELENTE DE SORRISOS está na última';
-const DUO_ARRIVAL_HINT = 'SALA DO OPERADOR — você chegou com o repelente e os partygoers fugiram. Procure o operador aqui no lobby';
+const SOLO_LOBBY_HINT = 'LOBBY DE TREINAMENTO — Pegue os três instrumentos nas mesas e leia a missão no computador.';
+const OPERATOR_HINT = 'VOCÊ É O OPERADOR — Pegue o QPS na mesa e conecte no computador para ver o mapa do explorador no telão.';
+const DUO_LOBBY_HINT = 'SEU LOBBY — Leia a transmissão no computador, pegue o Q-LINK e o Visor Zeta e siga pela porta.';
+const DUO_ARRIVAL_HINT = 'SALA DO OPERADOR — Você chegou! Os partygoers fugiram. O operador está aqui com você.';
 const lobbyHint = () => {
   if (operatorMode()) return OPERATOR_HINT;
   if (coop()) return coop().kind === 'arrival' ? DUO_ARRIVAL_HINT : DUO_LOBBY_HINT;
@@ -243,7 +243,7 @@ const lobbyHint = () => {
 function setHint(message, persistent = false) {
   // Objeto (não string): o texto pode conter ";" sem quebrar o atributo.
   elements['desktop-hint'].setAttribute('canvas-text', {
-    value: message, align: 'center', color: '#39ff88', width: 1.1, style: 'terminal',
+    value: message, align: 'center', color: '#39ff88', width: 1.2, style: 'subtitle',
   });
   // Mesmo texto repetido não dispara componentchanged: reinicia os 20 s aqui.
   elements['desktop-hint'].components['auto-hide']?.restart(persistent);
@@ -352,15 +352,15 @@ function showScare(message, { color = '#ff3b30', duration = 7000, credits = fals
 function enterFloorHint() {
   const floor = game.current.floor;
   if (soloCampaign() && floor === CAMPAIGN.agentFloor && !game.current.agentFound) {
-    return `${floorLabel()} — o Q-LINK capta um sinal fraco: é a agente que desceu antes de você e nunca voltou. Ache a agente: a porta deste andar não abre sem ela`;
+    return `${floorLabel()} — Um sinal fraco no Q-LINK: a agente desaparecida está aqui. A porta não abre sem ela.`;
   }
   if (soloCampaign() && isFinalFloor(floor)) {
-    return `${floorLabel()} — O ÚLTIMO. A saída está neste andar: o QPS já está medindo onde ela fica. Siga a seta e a luz branca`;
+    return `${floorLabel()} — O último. A saída está aqui: siga a seta e a luz branca.`;
   }
   if (soloCampaign() && isHardFloor(floor)) {
-    return `${floorLabel()} de ${CAMPAIGN.finalFloor} — ela está furiosa e mais rápida, e a sua sanidade escorre. Ache a porta e não pare`;
+    return `${floorLabel()} de ${CAMPAIGN.finalFloor} — Ela está furiosa e mais rápida. Ache a porta e não pare.`;
   }
-  return `${floorLabel()} — a porta está em superposição entre algumas posições (amarelo tracejado no mapa); o QPS mede quando uma delas entra no raio`;
+  return `${floorLabel()} — A porta está em vários lugares ao mesmo tempo. Chegue perto para o QPS medir.`;
 }
 
 function onAgentFound() {
@@ -375,10 +375,10 @@ function onAgentFound() {
   scene.emit('entity-enraged');
   showScare(AGENT_MESSAGE);
   setHint(game.current.measured
-    ? 'CORRA — volte para a porta amarela (mapa: M ou pulso direito)'
-    : 'CORRA — ache a porta: o QPS mede quando ela entra no raio', true);
+    ? 'CORRA — Volte para a porta amarela. O mapa mostra o caminho.'
+    : 'CORRA — Ache a porta. O QPS mede quando você chega perto.', true);
   window.setTimeout(() => {
-    if (isEnraged()) setHint(`CORRA — ela está atrás de você. Depois desta porta ainda faltam ${CAMPAIGN.finalFloor - CAMPAIGN.agentFloor} andares`);
+    if (isEnraged()) setHint(`CORRA — Ela está atrás de você. Ainda faltam ${CAMPAIGN.finalFloor - CAMPAIGN.agentFloor} andares.`);
   }, 7500);
   renderTelemetry();
 }
@@ -458,7 +458,7 @@ function escapeBackrooms() {
     persistProgress();
     document.body.classList.remove('ending');
     elements['desktop-hint'].object3D.visible = true;
-    setHint('DE VOLTA AO LOBBY — você sobreviveu aos 10 andares. A porta amarela começa tudo de novo');
+    setHint('DE VOLTA AO LOBBY — Você sobreviveu aos 10 andares. A porta amarela começa tudo de novo.');
     transitioning = false;
     window.quantumPlayer.active = isActive();
     renderTelemetry();
@@ -630,8 +630,8 @@ function toggleVisor() {
   if (!isActive() || operatorMode()) return;
   if (!window.quantumPlayer.gear.visor) {
     setHint(coop()
-      ? 'SEM VISOR ZETA — os óculos ficam numa mesa do seu lobby (FASE 0)'
-      : 'SEM VISOR ZETA — pegue os óculos na ESTAÇÃO 2 do lobby');
+      ? 'SEM VISOR — Os óculos ficam numa mesa do seu lobby.'
+      : 'SEM VISOR — Pegue os óculos na mesa do lobby.');
     return;
   }
   // A pinça do rastreamento de mãos pode tremer (solta e fecha de novo em poucos
@@ -642,19 +642,19 @@ function toggleVisor() {
 
   const next = toggleVisorState(survival);
   if (next === survival) {
-    setHint('VISOR ZETA SEM ENERGIA — encontre Água de Amêndoa');
+    setHint('VISOR SEM ENERGIA — Beba Água de Amêndoa para recarregar.');
     return;
   }
 
   setVisor(next);
   renderTelemetry();
   setHint(survival.visor
-    ? 'VISOR ZETA ATIVO — paredes roxas oscilam; atravesse quando estiverem abertas'
-    : 'VISOR ZETA DESLIGADO — mãos nas laterais da cabeça (ou Z) liga de novo');
+    ? 'VISOR LIGADO — As paredes roxas oscilam. Passe quando estiverem abertas.'
+    : 'VISOR DESLIGADO — Mãos nas laterais da cabeça (ou Z) para ligar de novo.');
   coop()?.send({ t: 'visor', on: survival.visor, energy: Math.round(survival.energy) });
 }
 
-const NO_PHASE_IN_DUO = 'NO DUO VOCÊ NÃO TEM O SALTO DE FASE — peça uma varredura ao operador ou espere a jaula sumir';
+const NO_PHASE_IN_DUO = 'SEM SALTO DE FASE NO DUO — Peça uma varredura ao operador.';
 
 function requestPhaseShift() {
   if (!isActive() || operatorMode()) return;
@@ -674,7 +674,7 @@ function resolvePhaseShift({ detail }) {
 
   const attempt = attemptPhaseShift(survival, game.current.sanity);
   if (!attempt.allowed) {
-    setHint('SALTO DE FASE INDISPONÍVEL — energia ou sanidade insuficiente');
+    setHint('SALTO DE FASE — Falta energia ou sanidade.');
     return;
   }
 
@@ -687,8 +687,8 @@ function resolvePhaseShift({ detail }) {
     target: detail.target,
   });
   setHint(attempt.success
-    ? 'SALTO DE FASE — você atravessou a parede'
-    : 'SALTO DE FASE FALHOU — a parede colapsou de volta');
+    ? 'SALTO DE FASE — Você atravessou a parede.'
+    : 'SALTO DE FASE FALHOU — A parede voltou a ser sólida.');
   persistProgress();
   renderTelemetry();
 }
@@ -709,27 +709,27 @@ function bindControls() {
 
 function transitionToNextFloor() {
   if (operatorMode()) {
-    setHint('VOCÊ É O OPERADOR — fique no lobby: quem desce é o explorador');
+    setHint('VOCÊ É O OPERADOR — Você fica aqui. Quem desce é o explorador.');
     window.setTimeout(() => document.querySelector('[floor-transition]')?.components['floor-transition']?.reset(), 2500);
     return;
   }
   // Cooperativo: o operador confere a porta e manda a próxima fase.
   if (coop()) {
     if (coop().kind === 'arrival') {
-      setHint('VOCÊ CHEGOU À SALA DO OPERADOR — missão cumprida');
+      setHint('MISSÃO CUMPRIDA — Você chegou à sala do operador.');
       window.setTimeout(() => document.querySelector('[floor-transition]')?.components['floor-transition']?.reset(), 2500);
       return;
     }
     if (!game.current.measured || coopRequest || transitioning) return;
     // Última fase: sem o repelente de sorrisos a porta não deixa passar.
     if (coop().phase >= (coop().floor?.phases ?? 5) && !window.quantumPlayer.repellent) {
-      setHint('A PORTA NÃO ABRE — sem o REPELENTE DE SORRISOS você não passa. A lata de spray está em algum lugar desta fase');
+      setHint('A PORTA NÃO ABRE — Você precisa do repelente de sorrisos. A lata está em algum lugar desta fase.');
       window.setTimeout(() => document.querySelector('[floor-transition]')?.components['floor-transition']?.reset(), 2500);
       return;
     }
     coopRequest = true;
     coop().send({ t: 'stairs' });
-    setHint('NA PORTA — passando para a próxima fase');
+    setHint('NA PORTA — Indo para a próxima fase...');
     window.setTimeout(() => {
       coopRequest = false;
       document.querySelector('[floor-transition]')?.components['floor-transition']?.reset();
@@ -739,13 +739,13 @@ function transitionToNextFloor() {
   // No lobby a porta já está aberta; nos andares, só depois de medir o QPS.
   if (transitioning || (!game.current.measured && game.current.floor !== LOBBY_FLOOR)) return;
   if (game.current.floor === LOBBY_FLOOR && lobbyMissing().length) {
-    setHint(`PORTA BLOQUEADA — falta: ${lobbyMissing().join(', ')}`);
+    setHint(`AINDA NÃO — Falta pegar: ${lobbyMissing().join(', ')}.`);
     window.setTimeout(() => document.querySelector('[floor-transition]')?.components['floor-transition']?.reset(), 2500);
     return;
   }
 
   if (game.current.floor === CAMPAIGN.agentFloor && !game.current.agentFound) {
-    setHint('A PORTA NÃO ABRE — alguma coisa neste andar não deixa você sair. A agente desaparecida está por aqui: ache o corpo');
+    setHint('A PORTA NÃO ABRE — A agente desaparecida está neste andar. Encontre-a primeiro.');
     window.setTimeout(() => document.querySelector('[floor-transition]')?.components['floor-transition']?.reset(), 2500);
     return;
   }
@@ -758,7 +758,7 @@ function transitionToNextFloor() {
   window.quantumPlayer.active = false;
   game.current = markStairsReached(game.current);
   persistProgress();
-  setHint('DESCIDA CONFIRMADA — preparando o próximo andar');
+  setHint('DESCENDO — Preparando o próximo andar...');
   document.body.classList.add('floor-transition');
   elements['backrooms-scene'].emit('screen-effect', { type: 'fade', color: '#000000', duration: 900 });
 
@@ -829,8 +829,8 @@ function loseSanity() {
     persistProgress();
     document.body.classList.remove('sanity-lost');
     setHint(hard
-      ? `ELA TE ALCANÇOU — você acorda no ${floorLabel()}. Ela ainda está furiosa`
-      : 'VOCÊ SE PERDEU — de volta ao ANDAR 01');
+      ? `ELA TE ALCANÇOU — Você acorda no ${floorLabel()}. Ela continua furiosa.`
+      : 'VOCÊ SE PERDEU — De volta ao andar 1.');
     transitioning = false;
     window.quantumPlayer.active = isActive();
     renderTelemetry();
@@ -888,7 +888,7 @@ function updateSurvival() {
     if (!monsterWarned) {
       monsterWarned = true;
       elements['backrooms-scene'].emit('screen-effect', { type: 'flash', color: '#00262a', duration: 900, peak: 0.6 });
-      setHint('TEM ALGO NA PISCINA — afaste-se da borda: ele não sai da água, mas te enlouquece de perto');
+      setHint('TEM ALGO NA PISCINA — Afaste-se da borda. De perto, ele tira sua sanidade.');
     }
     if (game.current.sanity <= 0 && !result.events.includes('sanity-lost')) result.events.push('sanity-lost');
   }
@@ -908,11 +908,11 @@ function updateSurvival() {
   syncAtmosphere();
 
   result.events.forEach((event) => {
-    if (event === 'visor-depleted') setHint('VISOR ZETA DESCARREGADO');
+    if (event === 'visor-depleted') setHint('VISOR DESCARREGADO — Beba Água de Amêndoa para recarregar.');
     if (event === 'ghost-strike') {
       flash('ghost-strike', 700);
       elements['backrooms-scene'].emit('screen-effect', { type: 'flash', color: '#b0001a', duration: 700, peak: 0.7 });
-      setHint('VOCÊ ENCAROU A ENTIDADE — cubra os olhos com as mãos');
+      setHint('NÃO OLHE PARA ELA — Cubra os olhos com as mãos.');
       elements['backrooms-scene'].emit('ghost-strike');
     }
     if (event === 'sanity-lost') loseSanity();
@@ -1046,15 +1046,15 @@ function bindGameEvents() {
     setGear({ ...window.quantumPlayer.gear, [gear]: true });
     scene.emit('screen-effect', { type: 'flash', color: '#44ffcc', duration: 500, peak: 0.3 });
     const next = {
-      qlink: 'Q-LINK HABILITADO — traga o pulso esquerdo ao rosto e gire (desktop: H)',
-      visor: 'VISOR ZETA HABILITADO — mãos nas laterais da cabeça, como quem baixa os óculos (desktop: Z), liga e desliga',
-      qps: 'QPS HABILITADO — mede tudo num raio de ~4 m e desenha o mapa (pulso direito ao rosto ou M)',
+      qlink: 'Q-LINK NO PULSO — Olhe o pulso esquerdo (ou H) para ver sanidade e energia.',
+      visor: 'VISOR ZETA — Mãos nas laterais da cabeça (ou Z) liga e desliga.',
+      qps: 'QPS — Mede o labirinto perto de você. Olhe o pulso direito (ou M) para ver o mapa.',
     }[gear];
     const missing = lobbyMissing();
-    if (operatorMode() && gear === 'qps') setHint('QPS NA MÃO — passo 2: leve ao COMPUTADOR do balcão (perto do telão) e conecte: clique, E ou encoste a mão');
+    if (operatorMode() && gear === 'qps') setHint('QPS NA MÃO — Agora conecte no computador do balcão.');
     else if (operatorMode()) setHint(OPERATOR_HINT);
-    else if (coop() && gear === 'qlink') setHint('Q-LINK HABILITADO — traga o pulso esquerdo ao rosto e gire (desktop: H): sanidade, energia do visor (o operador também gasta) e o microfone');
-    else if (coop()) setHint('VISOR ZETA NA MÃO — mãos nas laterais da cabeça (desktop: Z) liga; a energia aparece no Q-LINK. A porta amarela leva à FASE 1');
+    else if (coop() && gear === 'qlink') setHint('Q-LINK NO PULSO — Olhe o pulso esquerdo (ou H) para ver sanidade e energia.');
+    else if (coop()) setHint('VISOR NA MÃO — Mãos nas laterais da cabeça (ou Z) para ligar. A porta leva à fase 1.');
     else setHint(missing.length ? `${next}. Falta: ${missing.join(', ')}` : `${next}. Tudo pronto: a porta amarela leva ao ANDAR 01 ${selectedMapText()}`);
     renderTelemetry();
   });
@@ -1062,14 +1062,14 @@ function bindGameEvents() {
   scene.addEventListener('lobby-briefing-opened', () => {
     if (coop()) {
       setHint(coop().kind === 'arrival'
-        ? 'TRANSMISSÃO ENCERRADA — o operador está aqui com você'
-        : 'TRANSMISSÃO RECEBIDA — o operador está cercado de partygoers. Ache o REPELENTE DE SORRISOS na fase 5 e leve até ele. Clique de novo para o próximo arquivo');
+        ? 'TRANSMISSÃO ENCERRADA — O operador está aqui com você.'
+        : 'TRANSMISSÃO RECEBIDA — Ache o repelente de sorrisos na fase 5 e leve até o operador.');
       return;
     }
     if (window.quantumPlayer.missionRead) return;
     setMissionRead(true);
     const missing = lobbyMissing();
-    setHint(missing.length ? `MISSÃO LIDA — falta: ${missing.join(', ')}` : `MISSÃO LIDA — tudo pronto: a porta amarela leva ao ANDAR 01 ${selectedMapText()}`);
+    setHint(missing.length ? `MISSÃO LIDA — Falta pegar: ${missing.join(', ')}.` : `MISSÃO LIDA — Tudo pronto. A porta amarela leva ao andar 1 ${selectedMapText()}.`);
   });
   elements['desktop-hint'].addEventListener('hint-expired', () => {
     if (started && game.current.floor === LOBBY_FLOOR) setHint(lobbyHint(), true);
@@ -1081,7 +1081,7 @@ function bindGameEvents() {
   scene.addEventListener('phase-shift-blocked', ({ detail }) => {
     if (!isActive()) return;
     if (detail?.reason === 'water') {
-      setHint('ÁGUA DO OUTRO LADO — o salto de fase não cai numa piscina funda');
+      setHint('ÁGUA DO OUTRO LADO — O salto não cai dentro da piscina.');
       return;
     }
     setHint(detail?.reason === 'superposed'
@@ -1096,11 +1096,11 @@ function bindGameEvents() {
   scene.addEventListener('repellent-collected', () => {
     window.quantumPlayer.repellent = true;
     scene.emit('screen-effect', { type: 'flash', color: '#ff4fd8', duration: 600, peak: 0.3 });
-    setHint('REPELENTE DE SORRISOS — é isso que afasta os partygoers do operador. Agora ache a porta e leve até ele');
+    setHint('REPELENTE NA MÃO — Agora ache a porta e leve até o operador.');
     coop()?.send({ t: 'repellent' });
   });
   scene.addEventListener('operator-qps-linked', () => {
-    setHint('QPS CONECTADO — passo 3: a estática some e o telão mostra o labirinto do explorador');
+    setHint('QPS CONECTADO — O telão agora mostra o labirinto do explorador.');
   });
   scene.addEventListener('almond-water-drunk', ({ detail }) => {
     // Um gole (solo e explorador do duo).
@@ -1168,7 +1168,7 @@ function bindGameEvents() {
     ) <= QPS_RADIUS_CELLS + 1;
     const chanceText = doorChance !== null ? ` (tinha ${doorChance}% de chance)` : '';
     if (soloCampaign() && isFinalFloor(game.current.floor)) {
-      setHint('A SAÍDA APARECEU — siga a seta até a placa SAÍDA e a luz branca. É a última porta: ela vai tentar te impedir', true);
+      setHint('A SAÍDA APARECEU — Siga a seta até a luz branca. Ela vai tentar te impedir.', true);
       persistProgress();
       renderTelemetry();
       return;
@@ -1204,8 +1204,8 @@ function beginCoopGame() {
     window.quantumPlayer.active = isActive();
   }
   setHint(elements['backrooms-scene'].is('vr-mode')
-    ? 'SEU LOBBY — você precisa chegar à sala do operador, 5 fases adiante. Pegue o Visor Zeta na mesa; o Q-LINK mostra sua sanidade, o microfone e a energia do visor. Ouça o operador'
-    : 'SEU LOBBY — chegue à sala do operador, 5 fases adiante. WASD/setas andam (Shift corre), mouse olha, H abre o Q-LINK, Z liga o visor (pegue-o na mesa), V muta o microfone');
+    ? 'SEU LOBBY — Chegue à sala do operador, 5 fases adiante. Pegue o Q-LINK e o visor nas mesas.'
+    : 'SEU LOBBY — Chegue à sala do operador, 5 fases adiante. Ande com WASD e olhe com o mouse.');
   syncAtmosphere();
   renderTelemetry();
 }
@@ -1291,7 +1291,7 @@ function enterCoopFloor(message) {
       window.quantumPlayer.active = isActive();
     }
     document.body.classList.remove(className);
-    setHint(sanity ? `VOCÊ SE PERDEU — de volta ao começo da ${coopPhaseName(message)}` : coopEnterHint(message));
+    setHint(sanity ? `VOCÊ SE PERDEU — De volta ao começo da ${coopPhaseName(message)}.` : coopEnterHint(message));
     transitioning = false;
     window.quantumPlayer.active = isActive();
     renderTelemetry();
@@ -1305,9 +1305,9 @@ function coopPhaseName(message) {
 }
 
 function coopEnterHint(message) {
-  if (message.kind === 'arrival') return 'VOCÊ CHEGOU À SALA DO OPERADOR COM O REPELENTE — os partygoers fogem do spray. Procure o operador aqui no lobby';
-  if (message.floor === 1) return 'FASE 1 DE 5 — o labirinto vai tentar te encurralar. Paredes que tremeluzem estão em superposição: podem colapsar em parede ou passagem. Ouça o operador';
-  return `${coopPhaseName(message)} — o labirinto aprende com você: as jogadas ficam mais espertas`;
+  if (message.kind === 'arrival') return 'SALA DO OPERADOR — Você chegou com o repelente! Procure o operador aqui.';
+  if (message.floor === 1) return 'FASE 1 DE 5 — Paredes que tremem podem virar parede ou passagem. Ouça o operador.';
+  return `${coopPhaseName(message)} — O labirinto está aprendendo com vocês.`;
 }
 
 function coopDoorMeasured({ index, bits }) {
@@ -1315,7 +1315,7 @@ function coopDoorMeasured({ index, bits }) {
   coopDoorState(index, bits);
   elements['backrooms-scene'].emit('screen-effect', { type: 'flash', color: '#44ffcc', duration: 500, peak: 0.35 });
   syncMap();
-  setHint('A PORTA FOI MEDIDA — ela apareceu em algum lugar do andar; o operador sabe onde');
+  setHint('A PORTA APARECEU — O operador sabe onde. Pergunte a ele.');
   renderTelemetry();
 }
 
@@ -1326,25 +1326,25 @@ function coopEffect(kind) {
   if (kind === 'blocked') {
     window.quantumDecoherence?.signal?.();
     coopBlocks += 1;
-    if (coopBlocks <= 2) setHint('UMA PAREDE SE FECHOU EM ALGUM LUGAR — a IA está cortando caminhos; pergunte ao operador por onde ir');
+    if (coopBlocks <= 2) setHint('UMA PAREDE SE FECHOU — Pergunte ao operador por onde ir.');
   }
   if (kind === 'trapped') {
     window.quantumDecoherence?.signal?.();
     flash('ghost-strike', 700);
     scene.emit('screen-effect', { type: 'flash', color: '#000000', duration: 900, peak: 0.6 });
-    setHint('O LABIRINTO COLAPSOU EM VOLTA DE VOCÊ — peça uma varredura ao operador ou espere: a jaula some em alguns segundos (e a sanidade cai enquanto isso)');
+    setHint('VOCÊ ESTÁ PRESO — Peça uma varredura ao operador. A jaula some sozinha em alguns segundos.');
   }
   if (kind === 'released') {
     scene.emit('screen-effect', { type: 'flash', color: '#44ffcc', duration: 500, peak: 0.3 });
-    setHint('O OPERADOR FEZ UMA VARREDURA — a jaula se desfez');
+    setHint('VARREDURA — O operador te soltou.');
   }
-  if (kind === 'escaped') setHint('A JAULA SE DESFEZ — siga em frente');
+  if (kind === 'escaped') setHint('LIVRE — A jaula se desfez. Siga em frente.');
   if (kind === 'collapse-wall') {
     window.quantumDecoherence?.signal?.();
     scene.emit('screen-effect', { type: 'flash', color: '#c45cff', duration: 380, peak: 0.18 });
   }
-  if (kind === 'collapse-passage' && coopBlocks < 3) setHint('A SUPERPOSIÇÃO COLAPSOU EM PASSAGEM — dessa vez o labirinto errou');
-  if (kind === 'lost') setHint('O OPERADOR CAIU — o labirinto congelou até ele voltar');
+  if (kind === 'collapse-passage' && coopBlocks < 3) setHint('PASSAGEM ABERTA — Dessa vez o labirinto errou.');
+  if (kind === 'lost') setHint('O OPERADOR CAIU — O labirinto congelou até ele voltar.');
   if (kind === 'measure') {
     scene.emit('screen-effect', { type: 'flash', color: '#44ffcc', duration: 400, peak: 0.18 });
   }

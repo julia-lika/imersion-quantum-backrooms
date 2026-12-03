@@ -3,7 +3,7 @@
 // (registro, avisos, recarga da varredura) e o REGISTRO DO ESTUDO (cada evento
 // de cada fase, com a semente). Não desenha nada: o monitor do lobby
 // (operator-lobby.js) lê o estado daqui.
-import { COOP, createCoopWorld } from './coop-world.js?v=20261202-duo2';
+import { COOP, createCoopWorld } from './coop-world.js?v=20261203-hud1';
 import { createAgent, seededRandom } from './coop-rl.js?v=20261202-duo2';
 import { createCoopLink, prepareIceServers, randomRoomCode, requestMicrophone } from './coop-net.js?v=20261203-relay4';
 
@@ -152,6 +152,7 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
       const { type, ...data } = event;
       record(type === 'decision' || type === 'learned' ? `ia-${type}` : type, data);
       if (type === 'warn') onChange('warn', event);
+      if (type === 'counter') log('A IA percebeu a varredura e vai atacar enquanto ela recarrega');
       if (type === 'trapped') fx.push('trapped');
       if (type === 'blocked') fx.push('blocked');
       if (type === 'collapsed') fx.push(event.outcome === 'wall' ? 'collapse-wall' : 'collapse-passage');

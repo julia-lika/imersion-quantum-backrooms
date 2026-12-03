@@ -246,8 +246,8 @@ AFRAME.registerComponent('lobby-computer', {
     if (files.length < 2) return;
     const index = this.fileIndex || 0;
     const name = files[index].title;
-    const next = index < files.length - 1 ? 'clique de novo no computador (ou no painel) para o próximo' : 'clique de novo para fechar';
-    this.el.sceneEl.emit('interaction-hint', { text: `ARQUIVO ${index + 1} DE ${files.length}: ${name} — ${next}` });
+    const next = index < files.length - 1 ? 'Clique de novo para o próximo.' : 'Clique de novo para fechar.';
+    this.el.sceneEl.emit('interaction-hint', { text: `ARQUIVO ${index + 1} DE ${files.length} — ${name}. ${next}` });
   },
 
   refreshMessage() {
@@ -389,7 +389,7 @@ AFRAME.registerComponent('lobby-computer', {
     if (!silent && this.story() === 'operator' && this.operatorStep() === 'connect') {
       this.linking = true;
       this.linkStart = now;
-      this.el.sceneEl.emit('interaction-hint', { text: 'CONECTANDO O QPS — sincronizando com o explorador...' });
+      this.el.sceneEl.emit('interaction-hint', { text: 'CONECTANDO O QPS — Sincronizando com o explorador...' });
       this.open = false;
     }
     // Aberto e com mais arquivos: passa para o próximo em vez de fechar.

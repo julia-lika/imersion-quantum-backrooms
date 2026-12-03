@@ -3,13 +3,13 @@
 // do explorador, a IA e a sala; a VARREDURA é um botão no fundo do salão: é
 // preciso correr até lá para apertar (E, clique ou encostar a mão no VR).
 // A lógica de rede e do mundo fica em coop-host.js.
-import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=20261203-relay4';
+import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=20261203-hud1';
 import { drawOperatorMap } from './operator-map.js?v=20261202-duo1';
 import { normalizeRoomCode } from './coop-net.js?v=20261203-relay4';
-import { COOP } from './coop-world.js?v=20261202-duo2';
+import { COOP } from './coop-world.js?v=20261203-hud1';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261203-hazmat1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261202-lobby1';
-import './operator-corridor.js?v=20261203-pg3';
+import './operator-corridor.js?v=20261203-hud1';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const $ = (id) => document.getElementById(id);
@@ -95,7 +95,7 @@ function toggleMute() {
   const muted = host.toggleMute();
   window.quantumCoop.muted = muted;
   scene()?.emit('coop-mute-changed', { muted });
-  hint(muted ? 'SEU MICROFONE ESTÁ MUDO — o explorador não ouve você (botão ao lado do telão ou V desmuta)' : 'MICROFONE ABERTO — o explorador ouve você');
+  hint(muted ? 'MICROFONE MUDO — O explorador não ouve você. Aperte V para falar.' : 'MICROFONE ABERTO — O explorador ouve você.');
 }
 
 // ---------- monitor e botão (um componente na cena) ----------
@@ -140,12 +140,12 @@ AFRAME.registerComponent('operator-lobby', {
     };
     this.onMicClick = () => {
       if (this.distanceTo(this.micButton) < MIC_DISTANCE + 0.8) this.pressMic();
-      else hint('MICROFONE — chegue mais perto do botão ao lado do telão (ou aperte V)');
+      else hint('MICROFONE — Chegue mais perto do botão (ou aperte V).');
     };
     this.onMuteChanged = () => this.drawMic();
     this.onClick = () => {
       if (this.distanceToButton() < PRESS_DISTANCE + 0.6) this.press('clique');
-      else hint('VARREDURA — chegue mais perto do botão para apertar');
+      else hint('VARREDURA — Chegue mais perto do botão.');
     };
     this.el.sceneEl.addEventListener('maze-world-updated', this.onWorld);
     window.addEventListener('keydown', this.onKey);
@@ -384,11 +384,11 @@ AFRAME.registerComponent('operator-lobby', {
     if (result.ok) {
       this.flashUntil = now + 900;
       this.el.sceneEl.emit('screen-effect', { type: 'flash', color: '#39ff88', duration: 400, peak: 0.25 });
-      hint('VARREDURA FEITA — a IA perdeu a vez (e a jaula, se houver, se desfez). Volte ao monitor');
+      hint('VARREDURA FEITA — A IA perdeu a vez e o explorador está livre.');
     } else if (result.reason === 'recarregando') {
-      hint(`VARREDURA RECARREGANDO — ${Math.ceil(host.scanCooldown() / 1000)} s`);
+      hint(`VARREDURA RECARREGANDO — Pronta em ${Math.ceil(host.scanCooldown() / 1000)} segundos.`);
     } else {
-      hint('VARREDURA — ainda não há explorador no andar');
+      hint('VARREDURA — O explorador ainda não entrou.');
     }
   },
 
@@ -622,6 +622,13 @@ AFRAME.registerComponent('operator-lobby', {
     ctx.fillText(`EXPLORADOR: ${playing ? regionOf(state, state.explorer) : '--'}`, x, y);
     y += 30;
     ctx.fillText(`PAREDES DA IA: ${state.aiWalls.length}`, x, y);
+    y += 30;
+    const push = host.world.pressure(now);
+    const levels = ['CALMA', 'ATENTA', 'AGRESSIVA', 'IMPLACÁVEL'];
+    const level = levels[Math.min(levels.length - 1, Math.floor(push / 0.5))];
+    ctx.fillStyle = push >= 1 ? '#ff4d5e' : push >= 0.5 ? '#ffb347' : '#d8bc75';
+    ctx.fillText(`IA: ${level}`, x, y);
+    ctx.fillStyle = '#d8bc75';
     y += 40;
 
     // Alertas da IA (o que o explorador não vê).
@@ -713,7 +720,7 @@ async function startOperator() {
       if (kind === 'code') window.quantumCoop.code = payload;
       if (kind === 'log' && window.quantumPlayer?.active) hint(`OPERADOR — ${payload}`);
       if (kind === 'arrival') {
-        hint('O EXPLORADOR CHEGOU À SUA SALA — ele está aqui no lobby com você');
+        hint('O EXPLORADOR CHEGOU — Ele está aqui com você!');
         scene()?.emit('screen-effect', { type: 'flash', color: '#39ff88', duration: 900, peak: 0.35 });
       }
     },

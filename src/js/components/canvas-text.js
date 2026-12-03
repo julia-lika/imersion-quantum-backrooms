@@ -6,6 +6,10 @@ const CANVAS_TEXT_FONT_PX = 30;
 const CANVAS_TEXT_LINE_PX = 38;
 const CANVAS_TEXT_HORROR_FONT_PX = 44;
 const CANVAS_TEXT_HORROR_LINE_PX = 60;
+// Legenda de baixo (dicas): título pequeno e frase grande.
+const SUBTITLE_TITLE_PX = 30;
+const SUBTITLE_BODY_PX = 46;
+const SUBTITLE_LINE_PX = 58;
 
 AFRAME.registerComponent('canvas-text', {
   schema: {
@@ -36,6 +40,10 @@ AFRAME.registerComponent('canvas-text', {
   },
 
   update() {
+    if (this.data.style === 'subtitle') {
+      this.drawSubtitle();
+      return;
+    }
     const { value, align, color, width, style } = this.data;
     const terminal = style === 'terminal';
     // 'horror' = frase grande de susto: serifada, sem fundo, com brilho vermelho.
@@ -83,6 +91,71 @@ AFRAME.registerComponent('canvas-text', {
 
     this.texture.needsUpdate = true;
     this.mesh.scale.set(width, (this.canvas.height / canvasWidth) * width, 1);
+  },
+
+  // Legenda da parte de baixo da tela: um título curto (o que está
+  // acontecendo) e uma frase grande e legível (o que fazer). O texto vem como
+  // "TÍTULO — frase"; sem o travessão, vira só a frase.
+  drawSubtitle() {
+    const { value, color, width } = this.data;
+    const ctx = this.canvas.getContext('2d');
+    const canvasWidth = Math.round(width * CANVAS_TEXT_PX_PER_METER);
+    const text = value.replace(/\\n/g, ' ').trim();
+    const split = text.indexOf(' — ');
+    let title = split > 0 ? text.slice(0, split).trim() : '';
+    let body = split > 0 ? text.slice(split + 3).trim() : text;
+    if (!body) {
+      body = title;
+      title = '';
+    }
+    body = body.charAt(0).toUpperCase() + body.slice(1);
+    const pad = 34;
+    const titleFont = `800 ${SUBTITLE_TITLE_PX}px system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`;
+    const bodyFont = `600 ${SUBTITLE_BODY_PX}px system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`;
+    ctx.font = bodyFont;
+    const lines = body ? this.wrap(ctx, body, canvasWidth - pad * 2) : [];
+    const titleH = title ? SUBTITLE_TITLE_PX + 14 : 0;
+    const canvasHeight = Math.max(1, Math.round(pad * 1.4 + titleH + lines.length * SUBTITLE_LINE_PX));
+    if (this.canvas.width !== canvasWidth || this.canvas.height !== canvasHeight) this.texture.dispose();
+    this.canvas.width = canvasWidth;
+    this.canvas.height = canvasHeight;
+    if (!value) {
+      this.texture.needsUpdate = true;
+      this.mesh.scale.set(width, (canvasHeight / canvasWidth) * width, 1);
+      return;
+    }
+    // Fundo escuro com cantos arredondados e uma faixa de cor à esquerda.
+    const r = 22;
+    ctx.beginPath();
+    ctx.moveTo(r, 0);
+    ctx.arcTo(canvasWidth, 0, canvasWidth, canvasHeight, r);
+    ctx.arcTo(canvasWidth, canvasHeight, 0, canvasHeight, r);
+    ctx.arcTo(0, canvasHeight, 0, 0, r);
+    ctx.arcTo(0, 0, canvasWidth, 0, r);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(6, 10, 8, 0.82)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(57, 255, 136, 0.35)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    let y = pad * 0.7;
+    if (title) {
+      ctx.font = titleFont;
+      ctx.fillStyle = color;
+      ctx.shadowColor = 'rgba(57, 255, 136, 0.4)';
+      ctx.shadowBlur = 6;
+      ctx.fillText(title.toUpperCase(), canvasWidth / 2, y + SUBTITLE_TITLE_PX / 2);
+      y += titleH;
+    }
+    ctx.font = bodyFont;
+    ctx.fillStyle = '#f3efe2';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+    ctx.shadowBlur = 4;
+    lines.forEach((line, index) => ctx.fillText(line, canvasWidth / 2, y + SUBTITLE_LINE_PX * (index + 0.5)));
+    this.texture.needsUpdate = true;
+    this.mesh.scale.set(width, (canvasHeight / canvasWidth) * width, 1);
   },
 
   wrap(ctx, text, maxWidth) {

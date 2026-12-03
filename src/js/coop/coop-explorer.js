@@ -247,7 +247,7 @@ function handleMessage(message) {
       window.quantumCoop.operatorPower = power;
       const started = (power.door || power.light) && !(before?.door || before?.light);
       if (started && window.quantumPlayer?.active) {
-        document.querySelector('a-scene')?.emit('interaction-hint', { text: 'O OPERADOR ESTÁ USANDO ENERGIA — a porta e a luz do corredor dele gastam a mesma reserva do seu visor' });
+        document.querySelector('a-scene')?.emit('interaction-hint', { text: 'O OPERADOR ESTÁ USANDO ENERGIA — A porta e a luz dele gastam a energia do seu visor.' });
       }
       break;
     }

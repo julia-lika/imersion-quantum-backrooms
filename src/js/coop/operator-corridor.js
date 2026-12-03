@@ -123,6 +123,10 @@ AFRAME.registerComponent('operator-corridor', {
   },
 
   remove() {
+    if (this.alarmOn) {
+      this.monsterState = 'away';
+      this.updateAlarm(performance.now());
+    }
     this.el.sceneEl.removeEventListener('maze-world-updated', this.onWorld);
     window.removeEventListener('keydown', this.onKey);
     this.stopApproach();
@@ -275,7 +279,7 @@ AFRAME.registerComponent('operator-corridor', {
       box.setAttribute('material', 'shader: flat; transparent: true; opacity: 0; depthWrite: false');
       box.addEventListener('click', () => {
         if (this.distanceTo(box) < PRESS_DISTANCE + 0.6) this.press(kind, 'clique');
-        else hint('PAINEL DA PORTA — chegue mais perto para apertar');
+        else hint('PAINEL DA PORTA — Chegue mais perto para apertar.');
       });
       this.panel.appendChild(box);
       return box;
@@ -398,7 +402,7 @@ AFRAME.registerComponent('operator-corridor', {
     this.el.sceneEl.emit('operator-corridor', { monster: 'coming' });
     // As luzes do corredor tremem quando ele chega.
     this.lightGlitchUntil = performance.now() + 1500;
-    hint('PASSOS NO CORREDOR — algo está vindo. Feche a porta (botão vermelho) e segure 10 s');
+    hint('ALGO ESTÁ VINDO — Feche a porta no botão vermelho e segure 10 segundos.');
   },
 
   // Som da criatura enquanto ela vem pelo corredor (mais alto quanto mais perto).
@@ -471,12 +475,12 @@ AFRAME.registerComponent('operator-corridor', {
     if (!host) return false;
     if (host.repellent && !this.repellentFound) {
       this.repellentFound = true;
-      hint('O EXPLORADOR ACHOU O REPELENTE DE SORRISOS — segure a porta até ele chegar aqui');
+      hint('O EXPLORADOR ACHOU O REPELENTE — Aguente firme até ele chegar.');
     }
     const repelled = Boolean(host.repellent && host.world?.state?.kind === 'arrival');
     if (repelled && !this.repelled) {
       this.repelled = true;
-      hint('O EXPLORADOR CHEGOU COM O REPELENTE — os partygoers fugiram do corredor');
+      hint('O EXPLORADOR CHEGOU — Os partygoers fugiram do corredor.');
       if (this.monsterState === 'coming' || this.monsterState === 'door') {
         this.monsterState = 'leaving';
         this.stopApproach();
@@ -520,7 +524,7 @@ AFRAME.registerComponent('operator-corridor', {
           this.stopApproach();
           this.setThreat(false);
           this.el.sceneEl.emit('operator-corridor', { monster: 'leaving' });
-          hint('OS PASSOS SE AFASTAM — ele foi embora (por enquanto)');
+          hint('ELE FOI EMBORA — Por enquanto.');
         }
       } else {
         this.closedSince = null;
@@ -565,7 +569,7 @@ AFRAME.registerComponent('operator-corridor', {
   scare() {
     this.el.sceneEl.emit('screen-effect', { type: 'flash', color: '#000000', duration: 900, peak: 0.7 });
     this.setThreat(true);
-    hint('ELE ESTÁ NA PORTA — o telão está com interferência. Feche a porta (botão vermelho) e segure 10 s');
+    hint('ELE ESTÁ NA PORTA — Feche a porta no botão vermelho e segure 10 segundos.');
   },
 
   setThreat(on) {
@@ -798,7 +802,7 @@ AFRAME.registerComponent('operator-corridor', {
     this.sendPower();
     this.lightGlitchUntil = 0;
     this.el.sceneEl.emit('screen-effect', { type: 'flash', color: '#000000', duration: 600, peak: 0.5 });
-    hint('A ENERGIA ACABOU — a porta abriu e a luz apagou. A reserva é a mesma do visor do explorador');
+    hint('A ENERGIA ACABOU — A porta abriu e a luz apagou.');
     window.coopCorridor = { door: 'aberta', light: false, source: 'sem energia' };
     this.el.sceneEl.emit('operator-corridor', { ...window.coopCorridor });
   },
@@ -909,7 +913,7 @@ AFRAME.registerComponent('operator-corridor', {
     if (now - this.lastPress < 450 || !this.placed) return;
     if (this.data.guest) {
       this.lastPress = now;
-      hint('ESTE PAINEL É DO OPERADOR — ele fecha a porta e acende a luz daqui (gasta a energia do seu visor)');
+      hint('ESTE PAINEL É DO OPERADOR — Só ele fecha a porta e acende a luz.');
       return;
     }
     this.lastPress = now;
@@ -918,23 +922,58 @@ AFRAME.registerComponent('operator-corridor', {
     const turningOn = kind === 'door' ? !this.doorClosed : !this.lightsOn;
     const energy = this.energy();
     if (turningOn && energy !== null && energy < 1) {
-      hint('SEM ENERGIA — a reserva (a mesma do visor do explorador) está vazia. Espere recarregar');
+      hint('SEM ENERGIA — Espere a reserva recarregar.');
       this.drawPanel();
       return;
     }
     if (kind === 'door') {
       this.doorClosed = !this.doorClosed;
       if (this.doorClosed) window.setTimeout(() => this.doorClosed && this.playSound('slam', SLAM_SOUND, 0.8), DOOR_SECONDS * 900);
-      hint(this.doorClosed ? 'PORTA FECHADA — gasta energia do visor do explorador enquanto ficar fechada' : 'PORTA ABERTA');
+      hint(this.doorClosed ? 'PORTA FECHADA — Gasta energia enquanto ficar fechada.' : 'PORTA ABERTA — Fique de olho no corredor.');
     } else {
       this.lightsOn = !this.lightsOn;
       this.applyLights();
-      hint(this.lightsOn ? 'LUZ DO CORREDOR ACESA — gasta energia do visor do explorador' : 'LUZ DO CORREDOR APAGADA');
+      hint(this.lightsOn ? 'LUZ ACESA — Gasta energia enquanto ficar acesa.' : 'LUZ APAGADA — Economizando energia.');
     }
     window.coopCorridor = { door: this.doorClosed ? 'fechada' : 'aberta', light: this.lightsOn, source };
     this.el.sceneEl.emit('operator-corridor', { ...window.coopCorridor });
     this.sendPower();
     this.updateLamps();
+  },
+
+  // Enquanto um partygoer vem pelo corredor (ou está na porta), as luzes do
+  // lobby do operador piscam: mais rápido e com mais apagões quanto mais perto.
+  alarmTargets() {
+    if (this.alarm) return this.alarm;
+    const lights = [];
+    document.querySelectorAll('[fixture-lights] [light], #ambient-light, #hemisphere-light').forEach((el) => {
+      const light = el.getObject3D('light');
+      if (light) lights.push({ el, light, base: Number(el.getAttribute('light')?.intensity) || light.intensity });
+    });
+    const panel = document.getElementById('quantum-map')?.components['quantum-map']?.materials?.lightPanel;
+    this.alarm = { lights, panel, panelBase: panel?.color?.clone() };
+    return this.alarm;
+  },
+
+  updateAlarm(now) {
+    const active = !this.data.guest && (this.monsterState === 'coming' || this.monsterState === 'door');
+    if (!active && !this.alarmOn) return;
+    const targets = this.alarmTargets();
+    let scale = 1;
+    if (active) {
+      const near = this.monsterState === 'door' ? 1 : this.monsterS / Math.max(0.01, this.pathLength);
+      const period = 260 - 170 * near;
+      const on = Math.sin(now / period) + Math.sin(now / (period * 0.37)) * 0.6 > -0.2;
+      const blackout = (now % 1700) < 120 + 260 * near;
+      scale = blackout ? 0.05 : (on ? 1 : 0.25);
+    }
+    this.alarmOn = active;
+    targets.lights.forEach(({ el, light, base }) => {
+      if (el.hasAttribute('light-flicker') && !active) return;
+      light.intensity = base * scale;
+    });
+    if (targets.panel && targets.panelBase) targets.panel.color.copy(targets.panelBase).multiplyScalar(scale);
+    window.coopLobbyAlarm = active;
   },
 
   syncGuest() {
@@ -1052,6 +1091,7 @@ AFRAME.registerComponent('operator-corridor', {
     }
 
     if (!this.data.guest) this.updateMonster(now, dt);
+    this.updateAlarm(now);
 
     // Luzes acesas piscam como fluorescentes velhas (e falham quando ele chega).
     const glitch = now < (this.lightGlitchUntil || 0);

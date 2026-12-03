@@ -86,7 +86,7 @@ AFRAME.registerComponent('wrist-hud', {
       if (isOperator()) return;
       if (!window.quantumPlayer?.gear?.qlink) {
         this.desktopOpen = false;
-        this.el.sceneEl.emit('interaction-hint', { text: 'SEM Q-LINK — pegue o relógio na ESTAÇÃO 1 do lobby' });
+        this.el.sceneEl.emit('interaction-hint', { text: 'SEM Q-LINK — Pegue o relógio na mesa do lobby.' });
         return;
       }
       this.desktopOpen = !this.desktopOpen;
@@ -291,7 +291,7 @@ AFRAME.registerComponent('wrist-hud', {
       if (tracker.inVr && hand?.tracked && tracker.wristLook(this.data.hand, Math.min(0.1, delta / 1000)) &&
         time - (this.lastNoGearHint || -1e9) > 5000) {
         this.lastNoGearHint = time;
-        this.el.sceneEl.emit('interaction-hint', { text: 'SEM Q-LINK — pegue o relógio na mesa da ESTAÇÃO 1 do lobby (encoste a mão)' });
+        this.el.sceneEl.emit('interaction-hint', { text: 'SEM Q-LINK — Pegue o relógio na mesa do lobby.' });
       }
     } else if (tracker.inVr) {
       if (hand?.tracked) {

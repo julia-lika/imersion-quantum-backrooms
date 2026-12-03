@@ -329,13 +329,13 @@ AFRAME.registerComponent('hand-gestures', {
     if (nearest.gear !== this.desktopNearbyQps) {
       this.desktopNearbyQps = nearest.gear;
       if (nearest.gear) {
-        this.el.sceneEl.emit('interaction-hint', { text: `${GEAR_NAMES[nearest.gear.dataset.item]} — aperte Q ou clique para pegar` });
+        this.el.sceneEl.emit('interaction-hint', { text: `${GEAR_NAMES[nearest.gear.dataset.item]} — Aperte Q ou clique para pegar.` });
       }
     }
     if (nearest['almond-water'] !== this.desktopNearby) {
       this.desktopNearby = nearest['almond-water'];
       if (this.desktopNearby && !this.desktopHeld) {
-        this.el.sceneEl.emit('interaction-hint', { text: 'ÁGUA DE AMÊNDOA — aperte E para pegar' });
+        this.el.sceneEl.emit('interaction-hint', { text: 'ÁGUA DE AMÊNDOA — Aperte E para pegar.' });
       }
     }
     // O caderno do lobby também usa E: avisa quando a tecla já está ocupada.
@@ -374,7 +374,7 @@ AFRAME.registerComponent('hand-gestures', {
     this.drinkStart = 0;
     playOnce(BOTTLE_SOUND, 0.8);
     item.removeAttribute('animation');
-    this.el.sceneEl.emit('interaction-hint', { text: 'ÁGUA DE AMÊNDOA NA MÃO — aperte E de novo para beber' });
+    this.el.sceneEl.emit('interaction-hint', { text: 'ÁGUA DE AMÊNDOA NA MÃO — Aperte E de novo para beber.' });
   },
 
   // Garrafa presa à câmera; ao beber, sobe até a boca e inclina.

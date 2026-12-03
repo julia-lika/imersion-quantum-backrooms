@@ -41,7 +41,7 @@
     measuring = true;
     hint.setAttribute(
       'canvas-text',
-      'value: O QPS ESTÁ MEDINDO A PORTA — o estado está sendo amostrado; align: center; color: #39ff88; width: 1.1; style: terminal'
+      'value: MEDINDO — O QPS está descobrindo onde a porta está...; align: center; color: #39ff88; width: 1.2; style: subtitle'
     );
 
     try {

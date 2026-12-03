@@ -80,11 +80,11 @@ test('os slides explicam do bit ao jogo e as imagens existem', () => {
   });
 });
 
-test('Esc volta ao menu, o visor desliga e a dica usa a fonte de terminal', () => {
+test('Esc volta ao menu, o visor desliga e a dica usa a legenda grande', () => {
   const phase = readFileSync(new URL('../src/js/phase-zero.js', import.meta.url), 'utf8');
   assert.match(phase, /'Escape'/);
   assert.match(phase, /function returnToMenu/);
-  assert.match(phase, /style: 'terminal'/);
+  assert.match(phase, /style: 'subtitle'/);
   const canvasText = readFileSync(new URL('../src/js/components/canvas-text.js', import.meta.url), 'utf8');
   assert.match(canvasText, /monospace/);
   const locomotion = readFileSync(new URL('../src/js/components/player-locomotion.js', import.meta.url), 'utf8');
