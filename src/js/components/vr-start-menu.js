@@ -372,7 +372,7 @@ AFRAME.registerComponent('vr-start-menu', {
       if (hint && show) {
         this.hintWasVisible = hint.object3D.visible;
         hint.object3D.visible = false;
-      } else if (hint && this.hintWasVisible) {
+      } else if (hint && this.hintWasVisible && !hint.components['auto-hide']?.expired) {
         hint.object3D.visible = true;
       }
       if (show) {

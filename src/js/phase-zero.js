@@ -240,13 +240,13 @@ const lobbyHint = () => {
   return SOLO_LOBBY_HINT;
 };
 
-function setHint(message, persistent = false) {
+function setHint(message) {
   // Objeto (não string): o texto pode conter ";" sem quebrar o atributo.
   elements['desktop-hint'].setAttribute('canvas-text', {
     value: message, align: 'center', color: '#39ff88', width: 1.2, style: 'subtitle',
   });
-  // Mesmo texto repetido não dispara componentchanged: reinicia os 20 s aqui.
-  elements['desktop-hint'].components['auto-hide']?.restart(persistent);
+  // Mesmo texto repetido não dispara componentchanged: reinicia os 10 s aqui (todo aviso some sozinho).
+  elements['desktop-hint'].components['auto-hide']?.restart();
 }
 
 function flash(className, duration = 420) {
@@ -434,7 +434,7 @@ function escapeBackrooms() {
   persistProgress();
   const scene = elements['backrooms-scene'];
   const total = ENDING_STEPS.reduce((sum, step) => sum + step.ms, 0);
-  setHint('A ÚLTIMA PORTA SE ABRE', true);
+  setHint('A ÚLTIMA PORTA SE ABRE');
   playEndingMusic(total + 1500);
   elements['desktop-hint'].object3D.visible = false;
   document.body.classList.add('ending');
@@ -975,7 +975,7 @@ function bindGameEvents() {
     window.quantumPlayer.active = isActive();
     elements['phase-telemetry'].hidden = false;
     if (game.current.floor === LOBBY_FLOOR) {
-      setHint(lobbyHint(), true);
+      setHint(lobbyHint());
       scene.emit('lobby-entered');
     } else if (mode === 'continue') {
       setHint(`${floorLabel()} — jogo retomado. ${objectiveText()}`);
@@ -1071,9 +1071,6 @@ function bindGameEvents() {
     const missing = lobbyMissing();
     setHint(missing.length ? `MISSÃO LIDA — Falta pegar: ${missing.join(', ')}.` : `MISSÃO LIDA — Tudo pronto. A porta amarela leva ao andar 1 ${selectedMapText()}.`);
   });
-  elements['desktop-hint'].addEventListener('hint-expired', () => {
-    if (started && game.current.floor === LOBBY_FLOOR) setHint(lobbyHint(), true);
-  });
   scene.addEventListener('interaction-hint', ({ detail }) => {
     if (isActive()) setHint(detail.text);
   });
@@ -1168,7 +1165,7 @@ function bindGameEvents() {
     ) <= QPS_RADIUS_CELLS + 1;
     const chanceText = doorChance !== null ? ` (tinha ${doorChance}% de chance)` : '';
     if (soloCampaign() && isFinalFloor(game.current.floor)) {
-      setHint('A SAÍDA APARECEU — Siga a seta até a luz branca. Ela vai tentar te impedir.', true);
+      setHint('A SAÍDA APARECEU — Siga a seta até a luz branca. Ela vai tentar te impedir.');
       persistProgress();
       renderTelemetry();
       return;

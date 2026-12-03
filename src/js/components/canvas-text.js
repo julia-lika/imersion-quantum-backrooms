@@ -187,7 +187,7 @@ AFRAME.registerComponent('canvas-text', {
 // Some com o texto depois de `delay` ms. Cada texto novo (canvas-text mudou)
 // aparece de novo e reinicia a contagem. Usado nas dicas do canto inferior.
 AFRAME.registerComponent('auto-hide', {
-  schema: { delay: { type: 'number', default: 20000 } },
+  schema: { delay: { type: 'number', default: 10000 } },
 
   init() {
     this.onChange = ({ detail }) => {
@@ -197,13 +197,14 @@ AFRAME.registerComponent('auto-hide', {
     this.restart();
   },
 
-  // persistent: texto fixo, não some. Ao sumir, avisa com `hint-expired`
-  // (o lobby usa isso para voltar ao texto fixo dele).
-  restart(persistent = false) {
+  // Todo aviso some sozinho depois de `delay` (10 s). Ao sumir, avisa com
+  // `hint-expired`.
+  restart() {
     window.clearTimeout(this.timer);
     this.el.object3D.visible = true;
-    if (persistent) return;
+    this.expired = false;
     this.timer = window.setTimeout(() => {
+      this.expired = true;
       this.el.object3D.visible = false;
       this.el.emit('hint-expired');
     }, this.data.delay);
