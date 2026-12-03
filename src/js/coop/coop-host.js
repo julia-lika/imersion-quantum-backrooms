@@ -5,7 +5,7 @@
 // (operator-lobby.js) lê o estado daqui.
 import { COOP, createCoopWorld } from './coop-world.js?v=20261202-duo2';
 import { createAgent, seededRandom } from './coop-rl.js?v=20261202-duo2';
-import { createCoopLink, randomRoomCode, requestMicrophone } from './coop-net.js?v=20261202-relay2';
+import { createCoopLink, randomRoomCode, requestMicrophone } from './coop-net.js?v=20261203-relay3';
 
 const TICK_MS = 200;
 const OP_POS_MS = 200;

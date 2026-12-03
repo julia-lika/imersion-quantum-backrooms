@@ -121,7 +121,7 @@ export function iceServersFromUrl(search = globalThis.location?.search || '') {
 // na mesma rede: com o microfone liberado, o navegador mostra os endereços
 // locais de verdade em vez de nomes .local, que o Quest nem sempre resolve.
 // Não espera para sempre: sem resposta em `ms`, segue sem microfone.
-export async function requestMicrophone(ms = 8000) {
+export async function requestMicrophone(ms = 5000) {
   if (!navigator.mediaDevices?.getUserMedia) return null;
   const ask = navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
@@ -150,7 +150,7 @@ const ICE_LABELS = {
 // O servidor só repassa mensagens de um aparelho para o outro; o tipo CANDIDATE
 // sem connectionId é ignorado pelo PeerJS, então não atrapalha o resto.
 // ?rede=relay força o plano B (testes); ?rede=direta desliga.
-export const RELAY_AFTER_MS = 9000;
+export const RELAY_AFTER_MS = 6000;
 const RELAY_HELLO_MS = 2500;
 const RELAY_PING_MS = 3000;
 const RELAY_SILENCE_MS = 15000;
@@ -312,7 +312,8 @@ function peerLink(link, events) {
         const state = pc.iceConnectionState;
         iceState = state;
         events.emit('ice', state);
-        if (!link.connected) {
+        // Já tentando pelo servidor: o estado da rota direta não apaga essa mensagem.
+        if (!link.connected && !relayAt) {
           events.emit('status', link.role === 'host'
             ? `EXPLORADOR TENTANDO CONECTAR — ${ICE_LABELS[state] || state}`
             : `CHAMANDO A SALA — ${ICE_LABELS[state] || state}`);
@@ -492,7 +493,14 @@ function peerLink(link, events) {
         return;
       }
       // Ainda negociando a rota (às vezes o TURN demora): espera mais 20 s, uma vez.
-      if (iceState === 'checking' && !extended) {
+      // Pelo servidor ainda sem resposta: espera mais uma vez antes de desistir.
+      if (peer.open && relayAt && !extended) {
+        extended = true;
+        events.emit('status', 'TENTANDO PELO SERVIDOR — o operador ainda não respondeu, esperando mais 20 s');
+        timeout = window.setTimeout(onTimeout, CONNECT_TIMEOUT_MS);
+        return;
+      }
+      if (iceState === 'checking' && !extended && !relayAt) {
         extended = true;
         events.emit('status', 'CHAMANDO A SALA — a rota está demorando, esperando mais 20 s');
         timeout = window.setTimeout(onTimeout, CONNECT_TIMEOUT_MS);
@@ -520,11 +528,12 @@ function peerLink(link, events) {
       return;
     }
     if (!connection) attach(peer.connect(hostId, { reliable: true, serialization: 'json' }));
-    // Não espera os 20 s inteiros: se em ~9 s a negociação nem começou (ou já
-    // falhou), tenta o plano B. Negociando ainda, espera o tempo normal.
+    // Não espera os 20 s inteiros: se em ~6 s a rota direta não abriu, tenta o
+    // plano B pelo servidor ao mesmo tempo (o que abrir primeiro fica). No Quest
+    // a negociação pode ficar "negociando a rota" para sempre.
     if (mode !== 'direta') {
       window.setTimeout(() => {
-        if (!link.connected && !['checking', 'connected', 'completed'].includes(iceState)) tryRelay();
+        if (!link.connected) tryRelay();
       }, RELAY_AFTER_MS);
     }
   });

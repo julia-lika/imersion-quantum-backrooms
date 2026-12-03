@@ -201,8 +201,11 @@ AFRAME.registerComponent('vr-start-menu', {
       add('start', startButton?.textContent || 'ENTRAR COMO EXPLORADOR', left + 428, rowY, cols * keyW + (cols - 1) * gap - 428, 84,
         () => startButton?.click(), { primary: true });
     } else {
-      add('connect', 'CONECTAR', left + 428, rowY, cols * keyW + (cols - 1) * gap - 428, 84,
-        () => $('coop-connect')?.click(), { primary: true, disabled: code.length !== 4 || $('coop-connect')?.disabled });
+      const failed = /^ERRO|FALHOU/.test($('coop-status')?.textContent || '');
+      const busy = Boolean($('coop-connect')?.disabled);
+      const label = busy ? 'CONECTANDO...' : (failed ? 'TENTAR DE NOVO' : 'CONECTAR');
+      add('connect', label, left + 428, rowY, cols * keyW + (cols - 1) * gap - 428, 84,
+        () => $('coop-connect')?.click(), { primary: true, disabled: code.length !== 4 || busy });
     }
     return buttons;
   },
@@ -272,10 +275,33 @@ AFRAME.registerComponent('vr-start-menu', {
     ctx.font = `20px ${MONO}`;
     ctx.fillStyle = GREEN_DIM;
     if (this.page === 'coop') {
-      const status = `${$('coop-status')?.textContent || ''}  //  ${$('coop-voice')?.textContent || ''}`;
-      ctx.fillText(status.slice(0, 86), W / 2, H - 82);
+      // Status inteiro, em até 3 linhas (antes cortava no meio e parecia travado).
+      const status = $('coop-status')?.textContent || '';
+      const failed = /^ERRO|FALHOU/.test(status);
+      ctx.font = `bold 22px ${MONO}`;
+      ctx.fillStyle = failed ? '#ff6b6b' : GREEN;
+      const words = status.split(/\s+/);
+      const lines = [];
+      let line = '';
+      words.forEach((word) => {
+        const next = line ? `${line} ${word}` : word;
+        if (ctx.measureText(next).width > W - 90 && line) {
+          lines.push(line);
+          line = word;
+        } else line = next;
+      });
+      if (line) lines.push(line);
+      const shown = lines.slice(0, 3);
+      if (lines.length > 3) shown[2] = `${shown[2].slice(0, -3)}...`;
+      shown.forEach((text, index) => ctx.fillText(text, W / 2, 668 + index * 26));
+      ctx.font = `18px ${MONO}`;
+      ctx.fillStyle = GREEN_DIM;
+      ctx.fillText($('coop-voice')?.textContent || '', W / 2, 668 + shown.length * 26 + 4);
+      ctx.font = `20px ${MONO}`;
     }
-    ctx.fillText('APONTE E APERTE O GATILHO OU FAÇA A PINÇA — OU ENCOSTE A MÃO NO BOTÃO', W / 2, H - 46);
+    ctx.font = `18px ${MONO}`;
+    ctx.fillStyle = GREEN_DIM;
+    ctx.fillText('APONTE E APERTE O GATILHO OU FAÇA A PINÇA — OU ENCOSTE A MÃO NO BOTÃO', W / 2, H - 22);
 
     this.texture.needsUpdate = true;
   },
