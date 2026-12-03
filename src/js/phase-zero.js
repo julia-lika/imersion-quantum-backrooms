@@ -1311,6 +1311,24 @@ window.setInterval(updateSurvival, SURVIVAL_TICK_MS);
 // do operador no duo); nos andares 6 a 10 (depois da agente) entra a trilha.
 let soloAmbience = null;
 let lateFloorsMusic = null;
+// Solo: a entidade chegando perto toca o mesmo som da criatura do corredor do
+// operador no duo, mais alto quanto mais perto ela está (até ~7 m).
+const MONSTER_NEAR_CELLS = 6.5;
+let monsterNearSound = null;
+function updateMonsterNear() {
+  const distance = window.quantumPlayer?.ghost?.distance ?? Infinity;
+  const near = soloCampaign() && isActive() && game.current.floor > 0 && distance < MONSTER_NEAR_CELLS;
+  if (near && !monsterNearSound) monsterNearSound = new SeamlessLoop('assets/audio/partygoer-approach.mp3', 0);
+  if (!monsterNearSound) return;
+  if (near) {
+    const t = 1 - distance / MONSTER_NEAR_CELLS;
+    monsterNearSound.volume = Math.min(1, 0.15 + 0.85 * t * t);
+    if (monsterNearSound.paused) monsterNearSound.play().catch(() => {});
+  } else if (!monsterNearSound.paused) {
+    monsterNearSound.pause();
+  }
+}
+window.setInterval(updateMonsterNear, 150);
 window.setInterval(() => {
   const floor = game.current.floor;
   const calm = soloCampaign() && floor <= 5 && isActive();
