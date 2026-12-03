@@ -351,7 +351,7 @@ AFRAME.registerComponent('operator-lobby', {
       el.setAttribute('terminal-panel', {
         title: 'QPS // TUTORIAL',
         subtitle: 'O CHIP QUÂNTICO',
-        body: 'O chip é o QPS. Ele mede o labirinto do explorador.\\n\\n1. Pegue o chip nesta mesa.\\n2. Conecte no COMPUTADOR do balcão (clique, E ou encoste a mão).\\n3. A estática do telão some e ele mostra o mapa do explorador.',
+        body: 'Pegue o chip e conecte no computador do balcão.\\n\\nO telão passa a mostrar o mapa do explorador.',
       });
     });
     const slides = document.querySelector('[quantum-slides]');
@@ -586,106 +586,90 @@ AFRAME.registerComponent('operator-lobby', {
       wrap(ctx, waiting, 680).forEach((line, index) => ctx.fillText(line, 400, 520 + index * 38));
     }
 
-    // Painel lateral.
+    // Painel lateral: poucas linhas, letra grande.
     const x = 806;
     const w = CANVAS_W - x - 20;
-    let y = 50;
+    let y = 56;
     ctx.textAlign = 'left';
     ctx.fillStyle = '#ffe69b';
-    ctx.font = 'bold 25px "Courier New", monospace';
-    ctx.fillText('QPS // MAPA DO EXPLORADOR', x, y);
-    y += 42;
-    ctx.font = '24px "Courier New", monospace';
-    ctx.fillStyle = '#d8bc75';
+    ctx.font = 'bold 28px "Courier New", monospace';
     ctx.fillText(`SALA ${host.code}`, x, y);
-    y += 34;
-    ctx.font = '20px "Courier New", monospace';
-    wrap(ctx, host.status, w).slice(0, 2).forEach((line) => { ctx.fillText(line, x, y); y += 26; });
-    y += 6;
-    ctx.fillText(`VOZ: ${host.voice}`, x, y);
-    y += 28;
-    ctx.fillStyle = host.explorerMuted ? '#ff4d5e' : '#39ff88';
-    ctx.fillText(`MIC DO EXPLORADOR: ${host.explorerMuted ? 'MUDO' : 'ABERTO'}`, x, y);
-    y += 28;
-    ctx.fillStyle = host.muted ? '#ff4d5e' : '#d8bc75';
-    ctx.fillText(`SEU MIC: ${host.muted ? 'MUDO' : 'ABERTO'} (botão ao lado / V)`, x, y);
     y += 40;
+    ctx.font = '22px "Courier New", monospace';
+    ctx.fillStyle = host.muted ? '#ff4d5e' : '#d8bc75';
+    ctx.fillText(`Seu mic: ${host.muted ? 'mudo' : 'aberto'} (V)`, x, y);
+    y += 30;
+    ctx.fillStyle = host.explorerMuted ? '#ff4d5e' : '#39ff88';
+    ctx.fillText(`Mic dele: ${host.explorerMuted ? 'mudo' : 'aberto'}`, x, y);
+    y += 50;
 
-    ctx.fillStyle = '#d8bc75';
-    ctx.font = 'bold 24px "Courier New", monospace';
+    ctx.fillStyle = '#ffe69b';
+    ctx.font = 'bold 28px "Courier New", monospace';
     const door = state.doorCandidates[state.door];
     ctx.fillText(phaseName(state.floor), x, y);
+    y += 38;
+    ctx.font = '24px "Courier New", monospace';
+    ctx.fillStyle = '#d8bc75';
+    ctx.fillText(`Ele está em ${playing ? regionOf(state, state.explorer) : '--'}`, x, y);
     y += 32;
-    ctx.font = '22px "Courier New", monospace';
-    ctx.fillText(`PORTA: ${door ? regionOf(state, door) : '--'} (ciano)`, x, y);
-    y += 30;
-    ctx.fillText(`EXPLORADOR: ${playing ? regionOf(state, state.explorer) : '--'}`, x, y);
-    y += 30;
-    ctx.fillText(`PAREDES DA IA: ${state.aiWalls.length}`, x, y);
-    y += 30;
+    ctx.fillStyle = '#5ff2ff';
+    ctx.fillText(`Porta em ${door ? regionOf(state, door) : '--'}`, x, y);
+    y += 32;
     const push = host.world.pressure(now);
     const levels = ['CALMA', 'ATENTA', 'AGRESSIVA', 'IMPLACÁVEL'];
     const level = levels[Math.min(levels.length - 1, Math.floor(push / 0.5))];
     ctx.fillStyle = push >= 1 ? '#ff4d5e' : push >= 0.5 ? '#ffb347' : '#d8bc75';
-    ctx.fillText(`IA: ${level}`, x, y);
-    ctx.fillStyle = '#d8bc75';
-    y += 40;
+    ctx.fillText(`IA ${level}`, x, y);
+    y += 50;
 
-    // Alertas da IA (o que o explorador não vê).
+    // Avisos: o que o explorador não vê.
     const alerts = [];
     state.pending.forEach((item) => {
-      const left = Math.max(0, (item.at - now) / 1000).toFixed(1);
-      alerts.push({
-        color: item.kind === 'cage' ? '#c45cff' : '#ff4d5e',
-        text: item.kind === 'cage'
-          ? `IA VAI CERCAR O EXPLORADOR EM ${left} s (${Math.round(item.p * 100)}%)`
-          : `SUPERPOSIÇÃO EM ${item.label}: COLAPSA EM ${left} s`,
-      });
+      const left = Math.max(0, Math.ceil((item.at - now) / 1000));
+      alerts.push(item.kind === 'cage'
+        ? { color: '#c45cff', text: `A IA vai prender ele em ${left} s` }
+        : { color: '#ff4d5e', text: `Parede em ${item.label} fecha em ${left} s` });
     });
     if (state.cage) {
       const left = Math.max(0, Math.ceil((state.cage.since + COOP.cageLifeMs - now) / 1000));
-      alerts.push({ color: '#ff4d5e', text: `EXPLORADOR CERCADO: varredura ou ${left} s até a jaula sumir` });
+      alerts.push({ color: '#ff4d5e', text: `Ele está preso! Varredura ou ${left} s` });
     }
-    if (state.kind === 'lobby') alerts.push({ color: '#d8bc75', text: 'O explorador está no lobby dele: a porta leva à FASE 1' });
-    if (state.kind === 'arrival') alerts.push({ color: '#39ff88', text: 'O EXPLORADOR CHEGOU À SUA SALA!' });
-    ctx.font = 'bold 22px "Courier New", monospace';
+    if (state.kind === 'lobby') alerts.push({ color: '#d8bc75', text: 'Ele está no lobby, se preparando' });
+    if (state.kind === 'arrival') alerts.push({ color: '#39ff88', text: 'Ele chegou à sua sala!' });
+    ctx.font = 'bold 25px "Courier New", monospace';
     alerts.slice(0, 3).forEach((alert) => {
       const blink = Math.floor(now / 350) % 2 === 0;
       ctx.fillStyle = blink ? alert.color : '#5a2a30';
-      wrap(ctx, `⚠ ${alert.text}`, w).forEach((line) => { ctx.fillText(line, x, y); y += 28; });
-      y += 4;
+      wrap(ctx, alert.text, w).forEach((line) => { ctx.fillText(line, x, y); y += 32; });
+      y += 6;
     });
-    if (!alerts.length) {
-      ctx.fillStyle = '#6f613f';
-      ctx.fillText('IA: sem jogada marcada', x, y);
-      y += 32;
-    }
-    y += 8;
+    y += 16;
 
-    // Varredura: fica no fundo do salão.
+    // Varredura: o botão fica no fundo do salão.
     const cooldown = host.scanCooldown();
     ctx.fillStyle = cooldown > 0 ? '#ff4d5e' : (playing ? '#39ff88' : '#6f613f');
-    ctx.font = 'bold 24px "Courier New", monospace';
-    ctx.fillText(cooldown > 0 ? `VARREDURA: ${Math.ceil(cooldown / 1000)} s` : 'VARREDURA: PRONTA', x, y);
-    y += 14;
+    ctx.font = 'bold 26px "Courier New", monospace';
+    ctx.fillText(cooldown > 0 ? `VARREDURA EM ${Math.ceil(cooldown / 1000)} s` : 'VARREDURA PRONTA', x, y);
+    y += 16;
     ctx.fillStyle = '#2a261a';
     ctx.fillRect(x, y, w, 12);
     ctx.fillStyle = cooldown > 0 ? '#ff4d5e' : '#39ff88';
     ctx.fillRect(x, y, w * (1 - cooldown / COOP.scanCooldownMs), 12);
-    y += 34;
+    y += 40;
     ctx.fillStyle = '#d8bc75';
-    ctx.font = '19px "Courier New", monospace';
-    wrap(ctx, 'O botão fica no FUNDO DO SALÃO: corra até lá. Cancela a próxima jogada da IA e desfaz a jaula.', w)
-      .forEach((line) => { ctx.fillText(line, x, y); y += 24; });
-    y += 12;
+    ctx.font = '21px "Courier New", monospace';
+    wrap(ctx, 'Botão no fundo do salão: trava a IA e solta a jaula.', w)
+      .forEach((line) => { ctx.fillText(line, x, y); y += 27; });
+    y += 18;
 
-    // Últimas linhas do registro.
-    ctx.font = '17px "Courier New", monospace';
+    // Últimos acontecimentos.
+    ctx.font = '18px "Courier New", monospace';
     ctx.fillStyle = '#8a7a52';
-    for (const entry of host.logLines.slice(0, 6)) {
-      const lines = wrap(ctx, `${entry.time} ${entry.text}`, w);
-      if (y + lines.length * 21 > CANVAS_H - 12) break;
-      lines.forEach((line) => { ctx.fillText(line, x, y); y += 21; });
+    for (const entry of host.logLines.slice(0, 3)) {
+      const lines = wrap(ctx, entry.text, w);
+      if (y + lines.length * 23 > CANVAS_H - 12) break;
+      lines.forEach((line) => { ctx.fillText(line, x, y); y += 23; });
+      y += 4;
     }
     this.texture.needsUpdate = true;
   },

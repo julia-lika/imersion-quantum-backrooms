@@ -1085,8 +1085,8 @@ function bindGameEvents() {
       return;
     }
     setHint(detail?.reason === 'superposed'
-      ? 'PAREDE EM SUPERPOSIÇÃO — o salto de fase não passa por ela: ligue o visor (Z) e encoste quando ela estiver bem transparente (alta chance de passagem)'
-      : 'NADA PARA ATRAVESSAR — encoste as palmas numa parede');
+      ? 'PAREDE ROXA — O salto não passa. Ligue o visor (Z) e encoste quando ela estiver transparente.'
+      : 'NADA PARA ATRAVESSAR — Encoste as palmas numa parede.');
   });
   scene.addEventListener('eyes-covered', ({ detail }) => {
     survival = { ...survival, eyesCovered: detail.covered };
