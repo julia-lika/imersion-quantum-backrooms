@@ -76,7 +76,9 @@ AFRAME.registerComponent('wrist-hud', {
 
     this.onSurvival = ({ detail }) => {
       this.state = { ...this.state, ...detail };
-      if (this.opacity > 0.01) this.draw();
+      // Redesenha também com o painel aberto na tela do desktop: a energia
+      // (que o operador também gasta no duo) muda em tempo real.
+      if (this.opacity > 0.01 || this.screen.classList.contains('open')) this.draw();
     };
     this.onKey = (event) => {
       if (event.code !== this.data.key || event.repeat) return;

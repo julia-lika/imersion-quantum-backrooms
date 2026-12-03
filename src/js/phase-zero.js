@@ -1041,6 +1041,7 @@ function bindGameEvents() {
     const missing = lobbyMissing();
     if (operatorMode() && gear === 'qps') setHint('QPS NA MÃO — passo 2: leve ao COMPUTADOR do balcão (perto do telão) e conecte: clique, E ou encoste a mão');
     else if (operatorMode()) setHint(OPERATOR_HINT);
+    else if (coop() && gear === 'qlink') setHint('Q-LINK HABILITADO — traga o pulso esquerdo ao rosto e gire (desktop: H): sanidade, energia do visor (o operador também gasta) e o microfone');
     else if (coop()) setHint('VISOR ZETA NA MÃO — mãos nas laterais da cabeça (desktop: Z) liga; a energia aparece no Q-LINK. A porta amarela leva à FASE 1');
     else setHint(missing.length ? `${next}. Falta: ${missing.join(', ')}` : `${next}. Tudo pronto: a porta amarela leva ao ANDAR 01 ${selectedMapText()}`);
     renderTelemetry();
@@ -1169,11 +1170,11 @@ function bindGameEvents() {
 }
 
 // ---------- Modo cooperativo (explorador) ----------
-// Começa direto no andar que o operador mandou: só com o Q-LINK, sem mapa.
+// Começa no lobby dele, sem mapa: o Q-LINK e o Visor Zeta estão nas mesas.
 function beginCoopGame() {
   started = true;
   playedThisSession = true;
-  setGear({ qlink: true, visor: false, qps: false });
+  setGear({ qlink: false, visor: false, qps: false });
   setMissionRead(true);
   setVisor(createSurvivalState());
   // O painel do circuito traz o mini-quadro das regiões (um mapa do andar):
@@ -1240,6 +1241,10 @@ function enterCoopFloor(message) {
     if (coop()) {
       coop().phase = message.floor;
       coop().kind = message.kind || 'phase';
+      // Reconectou já numa fase: o Q-LINK ficou no lobby, então vem junto.
+      if (message.reason === 'join' && coop().kind === 'phase' && !window.quantumPlayer.gear.qlink) {
+        setGear({ ...window.quantumPlayer.gear, qlink: true });
+      }
     }
     // No lobby e na sala do operador a porta já está aberta.
     if (message.kind && message.kind !== 'phase') game.current = { ...game.current, measured: true };

@@ -106,14 +106,14 @@ function showQuantum(message) {
 }
 
 // ---------- lobby do explorador e sala do operador ----------
-// O lobby do explorador não tem nada além do Visor Zeta (e a mesa dele).
+// O lobby do explorador tem as mesas do Q-LINK e do Visor Zeta.
 function tidyLobby() {
   const coop = window.quantumCoop;
   if (!coop?.active || coop.role !== 'explorer' || window.quantumPlayer?.floor !== 0) return;
   const arrival = coop.kind === 'arrival';
   document.querySelectorAll('[terminal-panel]').forEach((el) => {
     const title = el.getAttribute('terminal-panel')?.title || '';
-    const keep = !arrival && /ESTAÇÃO 2/.test(title);
+    const keep = !arrival && /ESTAÇÃO 1|ESTAÇÃO 2/.test(title);
     if (/FASE 0|ESTAÇÃO|PAREDE DE TREINO|ENTIDADE|SAÍDA/.test(title) && !keep) el.object3D.visible = false;
   });
   // No duo não há salto de fase: a parede de treino dele sai do lobby.
@@ -123,8 +123,8 @@ function tidyLobby() {
   });
   // Sem mesas vazias: no lobby do explorador fica só a do visor; na sala do
   // operador, só a do QPS (como no lobby dele).
-  keepStations(arrival ? [STATION_Z.qps] : [STATION_Z.visor]);
-  const gone = arrival ? '[data-item="qlink"], [data-item="qps"], [data-item="visor"]' : '[data-item="qlink"], [data-item="qps"]';
+  keepStations(arrival ? [STATION_Z.qps] : [STATION_Z.qlink, STATION_Z.visor]);
+  const gone = arrival ? '[data-item="qlink"], [data-item="qps"], [data-item="visor"]' : '[data-item="qps"]';
   document.querySelectorAll(gone).forEach((el) => el.remove());
 }
 

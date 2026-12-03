@@ -311,14 +311,15 @@ AFRAME.registerComponent('operator-lobby', {
   hideWelcomeSign() {
     document.querySelectorAll('[terminal-panel]').forEach((el) => {
       const title = el.getAttribute('terminal-panel')?.title || '';
-      if (/FASE 0|ESTAÇÃO 1|ESTAÇÃO 2|PAREDE DE TREINO|ENTIDADE|SAÍDA/.test(title)) el.object3D.visible = false;
+      if (/FASE 0|ESTAÇÃO 1|ESTAÇÃO 2|PAREDE DE TREINO|ENTIDADE|SAÍDA|ÁGUA DE AMÊNDOA/.test(title)) el.object3D.visible = false;
     });
     // As paredes de treino (salto de fase e visor) também não servem no duo.
     document.querySelectorAll('[training-wall]').forEach((el) => el.parentNode?.removeChild(el));
     // Só uma mesa fica: a da antiga estação do Q-LINK, perto do computador,
     // agora com o QPS (é ele que, conectado no computador, liga o mapa).
     keepStations([STATION_Z.qlink]);
-    document.querySelectorAll('[data-item="qlink"], [data-item="visor"]').forEach((el) => el.remove());
+    // Nem a Água de Amêndoa de treino: o operador não perde sanidade.
+    document.querySelectorAll('[data-item="qlink"], [data-item="visor"], [data-item="almond-water"]').forEach((el) => el.remove());
     const world = window.quantumWorld;
     if (!world) return;
     const at = (cell) => world.origin + cell * world.cellSize;
