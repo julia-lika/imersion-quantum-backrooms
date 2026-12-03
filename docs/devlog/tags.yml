@@ -10,3 +10,5 @@ quantico:
   label: Quântico
 multiplayer:
   label: Multiplayer
+audio:
+  label: Áudio
