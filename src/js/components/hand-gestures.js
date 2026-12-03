@@ -21,6 +21,11 @@ const PHASE_HOLD_SECONDS = 1.1;
 const GEAR_SOUND = 'assets/audio/gear-pickup.mp3';
 const BOTTLE_SOUND = 'assets/audio/almond-pickup.mp3';
 function playOnce(url, volume) {
+  // Pré-carregado (js/sfx.js): toca na hora.
+  if (window.quantumSfx) {
+    window.quantumSfx.play(url, volume);
+    return;
+  }
   const sound = new Audio(url);
   sound.volume = volume;
   sound.play().catch(() => {});

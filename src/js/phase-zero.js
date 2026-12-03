@@ -1092,9 +1092,12 @@ function bindGameEvents() {
   });
   scene.addEventListener('almond-water-drunk', ({ detail }) => {
     // Um gole (solo e explorador do duo).
-    const gulp = new Audio('assets/audio/almond-gulp.mp3');
-    gulp.volume = 0.9;
-    gulp.play().catch(() => {});
+    if (window.quantumSfx) window.quantumSfx.play('assets/audio/almond-gulp.mp3', 0.9);
+    else {
+      const gulp = new Audio('assets/audio/almond-gulp.mp3');
+      gulp.volume = 0.9;
+      gulp.play().catch(() => {});
+    }
     const restored = drinkAlmondWater(survival, game.current.sanity);
     survival = restored.state;
     setSanity(restored.sanity);

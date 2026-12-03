@@ -84,6 +84,10 @@ function wallMaterial(width, height) {
 }
 
 AFRAME.registerComponent('operator-corridor', {
+  // guest: o explorador que chegou à sala do operador vê a mesma porta e o
+  // mesmo corredor, mas o painel é do operador (porta e luz vêm dele pela rede).
+  schema: { guest: { default: false } },
+
   init() {
     this.doorClosed = false;
     this.lightsOn = false;
@@ -126,7 +130,7 @@ AFRAME.registerComponent('operator-corridor', {
   // O lobby pode ter sido desenhado antes de virar operador: redesenha com o corredor.
   ensureCorridor() {
     const world = window.quantumWorld;
-    if (window.quantumPlayer?.floor !== 0 || !world || window.quantumCoop?.role !== 'operator') return;
+    if (window.quantumPlayer?.floor !== 0 || !world || (window.quantumCoop?.role !== 'operator' && !this.data.guest)) return;
     const corridor = window.LOBBY_CORRIDOR;
     if (corridor && world.maze?.[corridor.wallZ]?.[Math.round(corridor.doorCell)] === 'F') {
       this.place(corridor);
@@ -768,6 +772,7 @@ AFRAME.registerComponent('operator-corridor', {
 
   // Energia da reserva compartilhada (a do visor do explorador), se ele está conectado.
   energy() {
+    if (this.data.guest) return Number.isFinite(window.quantumCoop?.energy) ? window.quantumCoop.energy : null;
     const host = window.coopOperator;
     if (!host?.connected?.() || !Number.isFinite(host.explorerEnergy)) return null;
     return host.explorerEnergy;
@@ -895,6 +900,11 @@ AFRAME.registerComponent('operator-corridor', {
   press(kind, source) {
     const now = performance.now();
     if (now - this.lastPress < 450 || !this.placed) return;
+    if (this.data.guest) {
+      this.lastPress = now;
+      hint('ESTE PAINEL É DO OPERADOR — ele fecha a porta e acende a luz daqui (gasta a energia do seu visor)');
+      return;
+    }
     this.lastPress = now;
     const button = kind === 'door' ? this.doorButton : this.lightButton;
     button.pressedAt = now;
@@ -917,6 +927,18 @@ AFRAME.registerComponent('operator-corridor', {
     window.coopCorridor = { door: this.doorClosed ? 'fechada' : 'aberta', light: this.lightsOn, source };
     this.el.sceneEl.emit('operator-corridor', { ...window.coopCorridor });
     this.sendPower();
+    this.updateLamps();
+  },
+
+  syncGuest() {
+    const power = window.quantumCoop?.operatorPower || {};
+    const door = Boolean(power.door);
+    const light = Boolean(power.light);
+    if (door === this.doorClosed && light === this.lightsOn) return;
+    if (door && !this.doorClosed) window.setTimeout(() => this.doorClosed && this.playSound('slam', SLAM_SOUND, 0.8), DOOR_SECONDS * 900);
+    this.doorClosed = door;
+    this.lightsOn = light;
+    this.applyLights();
     this.updateLamps();
   },
 
@@ -968,6 +990,7 @@ AFRAME.registerComponent('operator-corridor', {
 
   // Som ambiente do lobby do operador, enquanto ele está no jogo.
   updateAmbience() {
+    if (this.data.guest) return;
     const on = Boolean(window.quantumPlayer?.active && window.quantumPlayer.floor === 0);
     if (on && !this.ambience) this.ambience = new SeamlessLoop(AMBIENCE_SOUND, 0.4);
     if (!this.ambience) return;
@@ -997,6 +1020,9 @@ AFRAME.registerComponent('operator-corridor', {
       this.applyDoor();
     }
 
+    // Explorador na sala: porta e luz seguem o que o operador faz.
+    if (this.data.guest) this.syncGuest();
+
     // O botão branco afunda um instante ao apertar; a lâmpada vermelha pisca.
     const now = performance.now();
     if (this.cap) {
@@ -1011,11 +1037,11 @@ AFRAME.registerComponent('operator-corridor', {
     if (time - (this.lastEnergy || 0) > 250) {
       this.lastEnergy = time;
       const energy = this.energy();
-      if (energy !== null && energy <= 0.5 && (this.doorClosed || this.lightsOn)) this.powerOut();
+      if (!this.data.guest && energy !== null && energy <= 0.5 && (this.doorClosed || this.lightsOn)) this.powerOut();
       else if (this.monsterState === 'away') this.drawPanel();
     }
 
-    this.updateMonster(now, dt);
+    if (!this.data.guest) this.updateMonster(now, dt);
 
     // Luzes acesas piscam como fluorescentes velhas (e falham quando ele chega).
     const glitch = now < (this.lightGlitchUntil || 0);

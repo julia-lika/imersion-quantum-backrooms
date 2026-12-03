@@ -112,7 +112,10 @@ AFRAME.registerComponent('quantum-map', {
     // Andar 0 = lobby de treinamento (sala fixa); os outros vêm do bitstring.
     const lobby = this.data.floor === 0 && typeof window.generateLobbyMap === 'function';
     // Duo: o lobby do operador tem a porta do corredor no lugar da sala de treino.
-    const corridor = window.quantumCoop?.active && window.quantumCoop.role === 'operator';
+    // O corredor do operador: no lobby dele e, quando o explorador chega à sala
+    // do operador, no lobby do explorador também (os dois ficam na mesma sala).
+    const coop = window.quantumCoop;
+    const corridor = Boolean(coop?.active && (coop.role === 'operator' || (coop.role === 'explorer' && (coop.floor?.kind === 'arrival' || coop.kind === 'arrival'))));
     const map = lobby ? window.generateLobbyMap(undefined, { corridor }) : window.generateQuantumMap(this.data.bitstring);
     const cellSize = physics.CELL_SIZE;
     const size = map.maze.length;

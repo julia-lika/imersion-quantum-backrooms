@@ -181,3 +181,10 @@ licensed CC BY 4.0. Textures were resized to 512 px with gltf-transform
 (3.6 MB → 0.23 MB). In duo it is the REPELENTE DE SORRISOS found in the last phase.
 Attribution: joaquimbonazza (https://sketchfab.com/joaquimbonazza)
 Source: https://sketchfab.com/3d-models/low-poly-blank-spray-can-1e236a02ccb1463da7e17265351e242f
+
+`models/hazmat-agent.glb` is "Backrooms Rigged Hazmat" by Loco, licensed CC BY 4.0.
+Textures were resized to 512 px with gltf-transform (3.2 MB → 2.4 MB). In duo it is
+the skin of both agents: when the explorer reaches the operator's room, each player
+sees the other as this hazmat agent (walk animation while moving, arms down when still).
+Attribution: Loco (https://sketchfab.com/Loco420)
+Source: https://sketchfab.com/3d-models/backrooms-rigged-hazmat-64d0069ed0cc420d8b3158ab8a3e6405

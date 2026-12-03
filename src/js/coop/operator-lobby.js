@@ -7,9 +7,9 @@ import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=2
 import { drawOperatorMap } from './operator-map.js?v=20261202-duo1';
 import { normalizeRoomCode } from './coop-net.js?v=20261202-relay2';
 import { COOP } from './coop-world.js?v=20261202-duo2';
-import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261202-duo1';
+import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261203-hazmat1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261202-lobby1';
-import './operator-corridor.js?v=20261203-story1';
+import './operator-corridor.js?v=20261203-hazmat1';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const $ = (id) => document.getElementById(id);
@@ -100,6 +100,10 @@ function toggleMute() {
 
 // ---------- monitor e botão (um componente na cena) ----------
 AFRAME.registerComponent('operator-lobby', {
+  // guest: o explorador que chegou à sala do operador vê o mesmo telão, o
+  // totem da varredura e o microfone, só que sem usar (são do operador).
+  schema: { guest: { default: false } },
+
   init() {
     this.canvas = document.createElement('canvas');
     this.canvas.width = CANVAS_W * SCREEN_SCALE;
@@ -117,12 +121,17 @@ AFRAME.registerComponent('operator-lobby', {
     this.buildMonitor();
     this.buildStation();
     this.buildMic();
+    this.onWorld = ({ detail }) => this.placeInLobby(Boolean(detail?.lobby));
+    if (this.data.guest) {
+      this.el.sceneEl.addEventListener('maze-world-updated', this.onWorld);
+      this.placeInLobby(Boolean(window.quantumWorld && window.quantumPlayer?.floor === 0));
+      return;
+    }
     // O explorador aparece aqui quando chega à sala do operador.
-    this.explorerAvatar = createAvatar('#ff9a3c');
+    this.explorerAvatar = createAvatar();
     this.el.appendChild(this.explorerAvatar);
     this.lastPose = 0;
 
-    this.onWorld = ({ detail }) => this.placeInLobby(Boolean(detail?.lobby));
     this.onKey = (event) => {
       if (event.code !== 'KeyE' || event.repeat || !this.el.object3D.visible) return;
       if (event.target instanceof HTMLInputElement) return;
@@ -148,6 +157,7 @@ AFRAME.registerComponent('operator-lobby', {
 
   remove() {
     this.el.sceneEl.removeEventListener('maze-world-updated', this.onWorld);
+    if (this.data.guest) return;
     window.removeEventListener('keydown', this.onKey);
     this.el.sceneEl.removeEventListener('coop-mute-changed', this.onMuteChanged);
   },
@@ -320,6 +330,8 @@ AFRAME.registerComponent('operator-lobby', {
     keepStations([STATION_Z.qlink]);
     // Nem a Água de Amêndoa de treino: o operador não perde sanidade.
     document.querySelectorAll('[data-item="qlink"], [data-item="visor"], [data-item="almond-water"]').forEach((el) => el.remove());
+    // O explorador na sala não pega o QPS do operador.
+    if (this.data.guest) document.querySelectorAll('[data-item="qps"]').forEach((el) => el.remove());
     const world = window.quantumWorld;
     if (!world) return;
     const at = (cell) => world.origin + cell * world.cellSize;
@@ -381,6 +393,10 @@ AFRAME.registerComponent('operator-lobby', {
   },
 
   tick(time) {
+    if (this.data.guest) {
+      this.guestTick(time);
+      return;
+    }
     if (!host || !this.el.object3D.visible) return;
     this.updateHands();
     this.faceLabel();
@@ -391,6 +407,61 @@ AFRAME.registerComponent('operator-lobby', {
     this.hideWelcomeSign();
     this.drawMonitor(performance.now());
     this.drawStation(performance.now());
+  },
+
+  guestTick(time) {
+    if (!this.el.object3D.visible) return;
+    this.faceLabel();
+    if (time - this.lastDraw < 500) return;
+    this.lastDraw = time;
+    if (window.quantumWorld?.maze[STATION_CELLS[0][1]]?.[STATION_CELLS[0][0]] !== 'F') this.placeInLobby(true);
+    this.hideWelcomeSign();
+    this.drawGuest(performance.now());
+  },
+
+  // O que o explorador vê no telão e no totem quando chega à sala.
+  drawGuest(now) {
+    const ctx = this.ctx;
+    ctx.setTransform(SCREEN_SCALE, 0, 0, SCREEN_SCALE, 0, 0);
+    ctx.fillStyle = '#050504';
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    ctx.strokeStyle = '#39ff88';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(20, 20, CANVAS_W - 40, CANVAS_H - 40);
+    ctx.textAlign = 'center';
+    const blink = Math.floor(now / 500) % 2 === 0;
+    ctx.fillStyle = blink ? '#39ff88' : '#1f8a4a';
+    ctx.font = 'bold 64px "Courier New", monospace';
+    ctx.fillText('EXPLORADOR NA SALA', CANVAS_W / 2, 250);
+    ctx.fillStyle = '#ffe69b';
+    ctx.font = 'bold 40px "Courier New", monospace';
+    ctx.fillText('MISSÃO CUMPRIDA', CANVAS_W / 2, 340);
+    ctx.fillStyle = '#d8bc75';
+    ctx.font = '30px "Courier New", monospace';
+    wrap(ctx, 'O repelente de sorrisos afastou os partygoers do corredor. Os dois agentes estão juntos.', 980)
+      .forEach((line, index) => ctx.fillText(line, CANVAS_W / 2, 450 + index * 42));
+    ctx.fillStyle = '#8a7a52';
+    ctx.font = '24px "Courier New", monospace';
+    ctx.fillText(`SALA ${window.quantumCoop?.code || '----'}`, CANVAS_W / 2, CANVAS_H - 70);
+    this.texture.needsUpdate = true;
+    if (this.labelState === 'guest') return;
+    this.labelState = 'guest';
+    const label = this.labelCanvas.getContext('2d');
+    label.clearRect(0, 0, 512, 256);
+    label.fillStyle = 'rgba(4, 8, 6, 0.86)';
+    label.fillRect(0, 0, 512, 256);
+    label.strokeStyle = '#d8bc75';
+    label.lineWidth = 6;
+    label.strokeRect(3, 3, 506, 250);
+    label.textAlign = 'center';
+    label.fillStyle = '#d8bc75';
+    label.font = 'bold 64px "Courier New", monospace';
+    label.fillText('VARREDURA', 256, 110);
+    label.font = '28px "Courier New", monospace';
+    label.fillText('BOTÃO DO OPERADOR', 256, 180);
+    this.labelTexture.needsUpdate = true;
+    this.button.setAttribute('material', 'color: #d8bc75; emissive: #d8bc75; emissiveIntensity: 0.25');
+    this.stationLight.setAttribute('light', 'color', '#d8bc75');
   },
 
   // Manda a posição do operador (o explorador o vê ao chegar) e mostra o

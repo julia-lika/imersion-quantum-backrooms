@@ -370,6 +370,10 @@ AFRAME.registerComponent('lobby-computer', {
 
   // Clique do mouse ao mexer no computador (clique, E ou toque no VR).
   playClick() {
+    if (window.quantumSfx) {
+      window.quantumSfx.play('assets/audio/computer-click.mp3', 1);
+      return;
+    }
     if (!this.clickSound) this.clickSound = new Audio('assets/audio/computer-click.mp3');
     this.clickSound.volume = 1;
     this.clickSound.currentTime = 0;

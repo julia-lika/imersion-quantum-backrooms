@@ -3,7 +3,7 @@
 // manda a posição 10 vezes por segundo e aplica o que o operador decide.
 import { createCoopLink, normalizeRoomCode, requestMicrophone } from './coop-net.js?v=20261202-relay2';
 import { SeamlessLoop } from '../seamless-loop.js?v=20261203-loop1';
-import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261202-duo1';
+import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261203-hazmat1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261202-lobby1';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
@@ -123,15 +123,36 @@ function tidyLobby() {
   });
   // Sem mesas vazias: no lobby do explorador fica só a do visor; na sala do
   // operador, só a do QPS (como no lobby dele).
-  keepStations(arrival ? [STATION_Z.qps] : [STATION_Z.qlink, STATION_Z.visor]);
+  // Na sala do operador fica a mesma mesa que no lobby dele (a do Q-LINK, com o QPS).
+  keepStations(arrival ? [STATION_Z.qlink] : [STATION_Z.qlink, STATION_Z.visor]);
   const gone = arrival ? '[data-item="qlink"], [data-item="qps"], [data-item="visor"]' : '[data-item="qps"]';
   document.querySelectorAll(gone).forEach((el) => el.remove());
+}
+
+// Sala do operador: o explorador vê o mesmo lobby que ele (telão, totem,
+// microfone, a porta de ferro e o corredor), sem usar o que é do operador.
+function updateOperatorRoom() {
+  const coop = window.quantumCoop;
+  // Só no navegador do explorador (no do operador essas peças são dele).
+  if (!coop?.active || coop.role !== 'explorer') return;
+  const inRoom = Boolean(coop.kind === 'arrival' && window.quantumPlayer?.floor === 0);
+  ['operator-lobby', 'operator-corridor'].forEach((id) => {
+    const el = $(id);
+    if (inRoom && !el) {
+      const entity = document.createElement('a-entity');
+      entity.id = id;
+      entity.setAttribute(id, 'guest: true');
+      scene().appendChild(entity);
+    } else if (!inRoom && el) {
+      el.parentNode.removeChild(el);
+    }
+  });
 }
 
 function updateOperatorAvatar(pose) {
   const coop = window.quantumCoop;
   if (!operatorAvatar) {
-    operatorAvatar = createAvatar('#39ff88');
+    operatorAvatar = createAvatar();
     scene().appendChild(operatorAvatar);
   }
   const show = coop?.kind === 'arrival' && window.quantumPlayer?.floor === 0;
@@ -338,9 +359,10 @@ function bind() {
     if (sanity > 0 && detail.sanity <= 0 && window.quantumCoop?.role === 'explorer') playSound('jumpscare');
     sanity = detail.sanity;
     if (Number.isFinite(detail.energy)) energy = detail.energy;
+    if (window.quantumCoop?.role === 'explorer') window.quantumCoop.energy = energy;
   });
-  scene()?.addEventListener('maze-world-updated', () => window.setTimeout(tidyLobby, 0));
-  window.setInterval(tidyLobby, 1000);
+  scene()?.addEventListener('maze-world-updated', () => window.setTimeout(() => { updateOperatorRoom(); tidyLobby(); }, 0));
+  window.setInterval(() => { updateOperatorRoom(); tidyLobby(); }, 1000);
   window.setInterval(updateAmbience, 500);
   $('coop-enter').addEventListener('click', enterGame);
   $('start-game').addEventListener('click', () => {
