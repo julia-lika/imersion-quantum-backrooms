@@ -10,6 +10,8 @@
 // aberta, fica parado no batente encarando o operador e o telão perde o sinal
 // (interferência) até a porta ser fechada pelos 10 s.
 // ?corredor=rapido: primeira visita em ~15 s e as seguintes a cada ~30 s (testes).
+import { SeamlessLoop } from '../seamless-loop.js?v=20261203-loop1';
+
 const DOOR_MODEL = 'url(assets/models/operator-doorframe.glb)';
 const BUTTON_MODEL = 'url(assets/models/retro-button.glb)';
 const PANEL_CELL_Z = 5.45;
@@ -638,9 +640,7 @@ AFRAME.registerComponent('operator-corridor', {
   updateAmbience() {
     const on = Boolean(window.quantumPlayer?.active && window.quantumPlayer.floor === 0);
     if (on && !this.ambience) {
-      this.ambience = new Audio(AMBIENCE_SOUND);
-      this.ambience.loop = true;
-      this.ambience.volume = 0.4;
+      this.ambience = new SeamlessLoop(AMBIENCE_SOUND, 0.4);
     }
     if (!this.ambience) return;
     if (on && this.ambience.paused) this.ambience.play().catch(() => {});

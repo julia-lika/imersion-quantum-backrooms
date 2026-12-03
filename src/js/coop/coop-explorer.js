@@ -2,6 +2,7 @@
 // operador: digita o código da sala, conecta, liga a voz e, dentro do jogo,
 // manda a posição 10 vezes por segundo e aplica o que o operador decide.
 import { createCoopLink, normalizeRoomCode, requestMicrophone } from './coop-net.js?v=20261202-relay2';
+import { SeamlessLoop } from '../seamless-loop.js?v=20261203-loop1';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261202-duo1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261202-lobby1';
 
@@ -304,9 +305,7 @@ function updateAmbience() {
   const coop = window.quantumCoop;
   const playing = Boolean(coop?.active && coop.role === 'explorer' && window.quantumPlayer?.active);
   if (playing && !ambience) {
-    ambience = new Audio('assets/audio/explorer-ambience.mp3');
-    ambience.loop = true;
-    ambience.volume = 0.45;
+    ambience = new SeamlessLoop('assets/audio/explorer-ambience.mp3', 0.45);
   }
   if (!ambience) return;
   if (playing && ambience.paused) ambience.play().catch(() => {});

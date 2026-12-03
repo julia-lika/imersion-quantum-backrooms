@@ -21,6 +21,7 @@ import {
   tickSurvival,
   toggleVisor as toggleVisorState,
 } from './survival-state.js?v=20261127-campaign1';
+import { SeamlessLoop } from './seamless-loop.js?v=20261203-loop1';
 import { startPosition } from './maze-physics.js?v=20261201-poolmap1';
 import {
   AGENT_MESSAGE,
@@ -1314,9 +1315,7 @@ window.setInterval(() => {
   const floor = game.current.floor;
   const calm = soloCampaign() && floor <= 5 && isActive();
   if (calm && !soloAmbience) {
-    soloAmbience = new Audio('assets/audio/operator-ambience.mp3');
-    soloAmbience.loop = true;
-    soloAmbience.volume = 0.4;
+    soloAmbience = new SeamlessLoop('assets/audio/operator-ambience.mp3', 0.4);
   }
   if (soloAmbience) {
     if (calm && soloAmbience.paused) soloAmbience.play().catch(() => {});
@@ -1324,9 +1323,7 @@ window.setInterval(() => {
   }
   const on = soloCampaign() && floor >= 6 && floor <= 10 && isActive();
   if (on && !lateFloorsMusic) {
-    lateFloorsMusic = new Audio('assets/audio/solo-floors-6-10.mp3');
-    lateFloorsMusic.loop = true;
-    lateFloorsMusic.volume = 0.5;
+    lateFloorsMusic = new SeamlessLoop('assets/audio/solo-floors-6-10.mp3', 0.5);
   }
   if (!lateFloorsMusic) return;
   if (on && lateFloorsMusic.paused) lateFloorsMusic.play().catch(() => {});
