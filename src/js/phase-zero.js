@@ -627,7 +627,7 @@ function setVisor(next) {
 }
 
 function toggleVisor() {
-  if (!isActive()) return;
+  if (!isActive() || operatorMode()) return;
   if (!window.quantumPlayer.gear.visor) {
     setHint(coop()
       ? 'SEM VISOR ZETA — os óculos ficam numa mesa do seu lobby (FASE 0)'
@@ -657,7 +657,7 @@ function toggleVisor() {
 const NO_PHASE_IN_DUO = 'NO DUO VOCÊ NÃO TEM O SALTO DE FASE — peça uma varredura ao operador ou espere a jaula sumir';
 
 function requestPhaseShift() {
-  if (!isActive()) return;
+  if (!isActive() || operatorMode()) return;
   if (coop()) {
     setHint(NO_PHASE_IN_DUO);
     return;
@@ -696,8 +696,9 @@ function resolvePhaseShift({ detail }) {
 function bindControls() {
   document.addEventListener('keydown', (event) => {
     if (event.repeat) return;
-    if (event.code === 'KeyZ') toggleVisor();
-    if (event.code === 'KeyX') requestPhaseShift();
+    // Duo, operador: as teclas do explorador/single player não fazem nada.
+    if (!operatorMode() && event.code === 'KeyZ') toggleVisor();
+    if (!operatorMode() && event.code === 'KeyX') requestPhaseShift();
     if (event.code === 'KeyP') {
       paused = !paused;
       window.quantumPlayer.active = isActive();

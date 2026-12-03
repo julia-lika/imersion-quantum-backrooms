@@ -56,6 +56,7 @@ AFRAME.registerComponent('qps-map', {
     document.body.appendChild(this.screen);
 
     this.onQps = () => {
+      if (operatorDuo()) return;
       this.desktopOpen = true;
       this.measure();
     };
@@ -67,11 +68,8 @@ AFRAME.registerComponent('qps-map', {
     this.onKey = (event) => {
       if (event.repeat || !window.quantumPlayer?.active) return;
       if (event.code === this.data.toggleKey) {
-        // Duo: o operador não tem mapa no pulso; o mapa do explorador fica só no telão.
-        if (operatorDuo()) {
-          this.el.sceneEl.emit('interaction-hint', { text: window.quantumPlayer?.qpsLinked ? 'O MAPA DO EXPLORADOR FICA SÓ NO TELÃO' : 'O MAPA DO EXPLORADOR FICA SÓ NO TELÃO — conecte o QPS no computador' });
-          return;
-        }
+        // Duo, operador: sem mapa no pulso (fica só no telão); a tecla não faz nada.
+        if (operatorDuo()) return;
         this.desktopOpen = !this.desktopOpen;
         if (this.desktopOpen) this.draw();
       }

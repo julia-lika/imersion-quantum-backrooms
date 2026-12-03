@@ -31,6 +31,11 @@ function spacedText(ctx, text, x, y, spacing) {
   return cursor;
 }
 
+// Duo, operador: ele não usa o Q-LINK (nem tecla, nem pulso, nem aviso).
+function isOperator() {
+  return Boolean(window.quantumCoop?.active && window.quantumCoop.role === 'operator');
+}
+
 AFRAME.registerComponent('wrist-hud', {
   schema: {
     hand: { type: 'string', default: 'left' },
@@ -75,6 +80,8 @@ AFRAME.registerComponent('wrist-hud', {
     };
     this.onKey = (event) => {
       if (event.code !== this.data.key || event.repeat) return;
+      // Duo, operador: sem Q-LINK (a tecla não faz nada).
+      if (isOperator()) return;
       if (!window.quantumPlayer?.gear?.qlink) {
         this.desktopOpen = false;
         this.el.sceneEl.emit('interaction-hint', { text: 'SEM Q-LINK — pegue o relógio na ESTAÇÃO 1 do lobby' });
@@ -274,7 +281,9 @@ AFRAME.registerComponent('wrist-hud', {
     // Só funciona depois de pegar o relógio na estação do Q-LINK.
     const enabled = Boolean(window.quantumPlayer?.gear?.qlink);
 
-    if (!enabled) {
+    if (isOperator()) {
+      show = false;
+    } else if (!enabled) {
       show = false;
       // No VR, olhar o pulso sem ter pegado o relógio não mostrava nada: avisa.
       if (tracker.inVr && hand?.tracked && tracker.wristLook(this.data.hand, Math.min(0.1, delta / 1000)) &&
