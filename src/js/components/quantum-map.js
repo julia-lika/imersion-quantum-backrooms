@@ -111,13 +111,15 @@ AFRAME.registerComponent('quantum-map', {
     this.clearStaticMeshes();
     // Andar 0 = lobby de treinamento (sala fixa); os outros vêm do bitstring.
     const lobby = this.data.floor === 0 && typeof window.generateLobbyMap === 'function';
-    const map = lobby ? window.generateLobbyMap() : window.generateQuantumMap(this.data.bitstring);
+    // Duo: o lobby do operador tem a porta do corredor no lugar da sala de treino.
+    const corridor = window.quantumCoop?.active && window.quantumCoop.role === 'operator';
+    const map = lobby ? window.generateLobbyMap(undefined, { corridor }) : window.generateQuantumMap(this.data.bitstring);
     const cellSize = physics.CELL_SIZE;
     const size = map.maze.length;
     const height = physics.WALL_HEIGHT;
     const origin = -((cellSize * size) / 2) + cellSize / 2;
     const superposed = lobby
-      ? window.LOBBY_LAYOUT.superposed.map((wall) => ({ ...wall }))
+      ? (map.superposed ?? window.LOBBY_LAYOUT.superposed).map((wall) => ({ ...wall }))
       : this.withHardwareAmplitudes(physics.findSuperposedWalls(map.maze, map.bitstring), map);
 
     window.quantumWorld = physics.createMazeWorld(map.maze, { cellSize, superposed });
@@ -164,7 +166,7 @@ AFRAME.registerComponent('quantum-map', {
       stairs: `${map.stairs.x},${map.stairs.z}`,
       doorModel: Boolean(document.querySelector('#door-yellow-model')?.data),
     };
-    this.el.sceneEl.emit('maze-world-updated', { stairs: map.stairs, items: this.itemCells, lobby });
+    this.el.sceneEl.emit('maze-world-updated', { stairs: map.stairs, items: this.itemCells, lobby, corridor: map.corridor || null });
   },
 
   // Piscinas "sem fundo" das Poolrooms. O jogador não entra na água

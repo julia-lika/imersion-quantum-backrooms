@@ -9,6 +9,7 @@ import { normalizeRoomCode } from './coop-net.js?v=20261202-relay2';
 import { COOP } from './coop-world.js?v=20261202-duo2';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261202-duo1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261202-lobby1';
+import './operator-corridor.js?v=20261203-door4';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const $ = (id) => document.getElementById(id);
@@ -449,6 +450,7 @@ AFRAME.registerComponent('operator-lobby', {
     ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
     const mapSize = 760;
     drawOperatorMap(ctx, state, { x: 20, y: 20, size: mapSize }, now);
+    if (window.coopCorridorThreat) drawStatic(ctx, 20, 20, mapSize, mapSize, 'INTERFERÊNCIA');
 
     const playing = host.playing();
     if (!playing) {
@@ -628,6 +630,11 @@ async function startOperator() {
   entity.id = 'operator-lobby';
   entity.setAttribute('operator-lobby', '');
   scene().appendChild(entity);
+  // Porta para o corredor escuro, com os botões de fechar e de acender a luz.
+  const corridor = document.createElement('a-entity');
+  corridor.id = 'operator-corridor';
+  corridor.setAttribute('operator-corridor', '');
+  scene().appendChild(corridor);
   $('start-game').click();
   $('hud').hidden = true;
 }
@@ -699,6 +706,7 @@ function drawExplorerQps(canvas) {
   ctx.fillText(state ? phaseName(state.floor).toUpperCase() : 'SEM SALA', pad, pad + 36);
   const size = width - pad * 2;
   if (state) drawOperatorMap(ctx, state, { x: pad, y: pad + 72, size }, performance.now());
+  if (window.coopCorridorThreat) drawStatic(ctx, pad, pad + 72, size, size);
   ctx.textBaseline = 'alphabetic';
   if (!host?.playing()) {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
@@ -712,6 +720,32 @@ function drawExplorerQps(canvas) {
   ctx.fillStyle = 'rgba(57, 255, 136, 0.7)';
   ctx.font = '18px "Courier New", monospace';
   ctx.fillText('violeta = parede em superposição (%)', pad, height - pad);
+}
+
+// Interferência: o partygoer parado na porta aberta do corredor corta o sinal.
+function drawStatic(ctx, x, y, w, h, label = 'SEM SINAL') {
+  ctx.save();
+  ctx.fillStyle = '#0b0b0a';
+  ctx.fillRect(x, y, w, h);
+  const step = Math.max(6, Math.round(w / 90));
+  for (let py = y; py < y + h; py += step) {
+    for (let px = x; px < x + w; px += step) {
+      const v = Math.floor(Math.random() * 120);
+      ctx.fillStyle = `rgb(${v}, ${v}, ${v})`;
+      ctx.fillRect(px, py, step, step);
+    }
+  }
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+  ctx.fillRect(x, y + h / 2 - 50, w, 100);
+  ctx.fillStyle = '#ff5a4e';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `bold ${Math.round(w / 14)}px "Courier New", monospace`;
+  ctx.fillText(label, x + w / 2, y + h / 2 - 12);
+  ctx.font = `${Math.round(w / 32)}px "Courier New", monospace`;
+  ctx.fillStyle = '#d8bc75';
+  ctx.fillText('FECHE A PORTA DO CORREDOR', x + w / 2, y + h / 2 + 28);
+  ctx.restore();
 }
 
 function bind() {

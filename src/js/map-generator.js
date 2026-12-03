@@ -174,14 +174,26 @@ export const LOBBY = {
   superposed: [{ x: 8, z: 10, offset: 0 }],
 };
 
-export function generateLobbyMap(size = MAZE_SIZE) {
+// Duo, lobby do OPERADOR: em vez da sala de treino, uma porta na parede direita
+// dá para um corredor longo e escuro (operator-corridor.js). A célula da porta é
+// 'F': não é desenhada como parede (dá para ver o corredor), mas bloqueia a passagem.
+export const LOBBY_CORRIDOR = { z: 7, doorX: 8, endX: 19, turn: [[19, 8], [19, 9], [18, 9], [17, 9]] };
+
+export function generateLobbyMap(size = MAZE_SIZE, { corridor = false } = {}) {
   const maze = Array.from({ length: size }, (_, z) => Array.from({ length: size }, (__, x) => (
     x >= LOBBY.minX && x <= LOBBY.maxX && z >= LOBBY.minZ && z <= LOBBY.maxZ ? '.' : '#'
   )));
   LOBBY.furniture.forEach(([x, z]) => { maze[z][x] = 'F'; });
   const room = LOBBY.trainingRoom;
-  for (let z = room.minZ; z <= room.maxZ; z += 1) {
-    for (let x = room.minX; x <= room.maxX; x += 1) maze[z][x] = '.';
+  if (corridor) {
+    const { z, doorX, endX, turn } = LOBBY_CORRIDOR;
+    for (let x = doorX + 1; x <= Math.min(endX, size - 2); x += 1) maze[z][x] = '.';
+    turn.forEach(([x, cz]) => { if (x < size - 1 && cz < size - 1) maze[cz][x] = '.'; });
+    maze[z][doorX] = 'F';
+  } else {
+    for (let z = room.minZ; z <= room.maxZ; z += 1) {
+      for (let x = room.minX; x <= room.maxX; x += 1) maze[z][x] = '.';
+    }
   }
 
   return {
@@ -195,6 +207,8 @@ export function generateLobbyMap(size = MAZE_SIZE) {
     state: 'lobby',
     isReachable: true,
     entangledRooms: [],
+    // Sem sala de treino, não há parede em superposição para testar o visor.
+    ...(corridor ? { superposed: [], corridor: { ...LOBBY_CORRIDOR } } : {}),
   };
 }
 
@@ -271,6 +285,7 @@ if (typeof window !== 'undefined') {
   window.generateLobbyMap = generateLobbyMap;
   window.pickDoorCandidate = pickDoorCandidate;
   window.LOBBY_LAYOUT = LOBBY;
+  window.LOBBY_CORRIDOR = LOBBY_CORRIDOR;
   window.sampleQuantumBitstring = sampleQuantumBitstring;
   window.analyzeQuantumState = analyzeQuantumState;
   window.dispatchEvent(new Event('quantum-generator-ready'));

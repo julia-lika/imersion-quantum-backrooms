@@ -122,3 +122,22 @@ flag, so it can collapse across the many UV seams without breaking the shape):
 60k triangles, smooth normals baked from welded positions, the original
 texture, plus a small emissive mask with only the painted eyes so they glow in
 the dark. Positions are quantized with gltf-transform (1.9 MB).
+
+## Operator corridor door and buttons (duo)
+
+`models/operator-doorframe.glb` is "fnaf 3 windows from and door of help wanted"
+by manielp68, licensed CC BY 4.0. Only the door frame is shown; the window
+pieces are hidden in code.
+Attribution: manielp68 (https://sketchfab.com/manielp68)
+Source: https://sketchfab.com/3d-models/fnaf-3-windows-from-and-door-of-help-wanted-700cd729195944d6b643659e3c4d963f
+
+`models/retro-button.glb` is "Retro Style Button" by MatthewGrantJohnson,
+licensed CC BY 4.0.
+Attribution: MatthewGrantJohnson (https://sketchfab.com/MatthewGrantJohnson)
+Source: https://sketchfab.com/3d-models/retro-style-button-b30938a876a34b39917f83bb83a2db42
+
+`models/partygoer.glb` is "Partygoer from Backrooms (Updated)" by FilinMinv,
+licensed CC BY 4.0. Textures were resized to 1024 px with gltf-transform
+(10.7 MB → 3.5 MB).
+Attribution: FilinMinv (https://sketchfab.com/FilinMinv)
+Source: https://sketchfab.com/3d-models/partygoer-from-backrooms-updated-472b932845a447a788712a81305526c6
