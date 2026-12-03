@@ -177,6 +177,7 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
         host.explorerActive = Boolean(message.active) && phase === world.state.floor;
         host.lastPosAt = now;
         host.explorerPos = { x: message.x, z: message.z, dirX: message.dirX, dirZ: message.dirZ, phase };
+        if (Number.isFinite(message.energy)) host.explorerEnergy = message.energy;
         if (typeof message.vr === 'boolean' && message.vr !== host.explorerVr) {
           host.explorerVr = message.vr;
           record('explorer-device', { vr: message.vr });
@@ -288,6 +289,15 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
     return host.muted;
   };
 
+  // Porta/luz do corredor do operador: gastam a energia do visor do explorador.
+  host.setPower = (power) => {
+    const next = { door: Boolean(power.door), light: Boolean(power.light) };
+    if (host.power && host.power.door === next.door && host.power.light === next.light) return;
+    host.power = next;
+    record('corridor-power', next);
+    send({ t: 'power', ...next });
+  };
+
   // Posição do operador no lobby: o explorador o vê ao chegar na sala dele.
   host.setOperatorPose = (pose) => {
     host.operatorPose = pose;
@@ -309,5 +319,9 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
   window.setInterval(() => {
     if (host.connected() && host.operatorPose) send({ t: 'op', ...host.operatorPose });
   }, OP_POS_MS);
+  // Repete o estado da porta/luz de vez em quando (se o explorador reconectar).
+  window.setInterval(() => {
+    if (host.connected() && host.power) send({ t: 'power', ...host.power });
+  }, 2000);
   return host;
 }

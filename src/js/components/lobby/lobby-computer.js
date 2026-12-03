@@ -226,10 +226,19 @@ AFRAME.registerComponent('lobby-computer', {
     return this.soloMessage;
   },
 
-  toggle() {
+  // Clique do mouse ao mexer no computador (clique, E ou toque no VR).
+  playClick() {
+    if (!this.clickSound) this.clickSound = new Audio('assets/audio/computer-click.mp3');
+    this.clickSound.volume = 1;
+    this.clickSound.currentTime = 0;
+    this.clickSound.play().catch(() => {});
+  },
+
+  toggle(silent = false) {
     const now = performance.now();
     if (now - this.lastToggle < 800) return;
     this.lastToggle = now;
+    if (!silent) this.playClick();
     this.open = !this.open;
     if (this.open) {
       const story = this.story();
@@ -275,7 +284,7 @@ AFRAME.registerComponent('lobby-computer', {
     if (this.open) {
       this.data.player.object3D.getWorldPosition(this.headWorld);
       const distance = Math.hypot(this.world.x - this.headWorld.x, this.world.z - this.headWorld.z);
-      if (distance > this.data.closeDistance) this.toggle();
+      if (distance > this.data.closeDistance) this.toggle(true);
     }
   },
 });

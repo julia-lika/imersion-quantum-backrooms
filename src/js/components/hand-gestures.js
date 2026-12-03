@@ -17,6 +17,14 @@ const MOUTH_OFFSET = new THREE.Vector3(0, -0.09, -0.07);
 const EYES_RADIUS = 0.15;
 const MOUTH_RADIUS = 0.16;
 const PHASE_HOLD_SECONDS = 1.1;
+// Sons: pegar um equipamento (QPS, Q-LINK, Visor Zeta) e pegar a garrafa.
+const GEAR_SOUND = 'assets/audio/gear-pickup.mp3';
+const BOTTLE_SOUND = 'assets/audio/almond-pickup.mp3';
+function playOnce(url, volume) {
+  const sound = new Audio(url);
+  sound.volume = volume;
+  sound.play().catch(() => {});
+}
 const PHASE_COOLDOWN_SECONDS = 2;
 const GRAB_RADIUS = 0.3;
 const TOUCH_RADIUS = 0.2;
@@ -102,6 +110,7 @@ AFRAME.registerComponent('hand-gestures', {
     if (this.held[other] === item) this.held[other] = null;
     this.held[side] = item;
     this.grabMode[side] = mode;
+    if (item.dataset.item === 'almond-water') playOnce(BOTTLE_SOUND, 0.8);
     // Na mão a garrafa para de girar.
     item.removeAttribute('animation');
     item.object3D.rotation.set(0, 0, 0);
@@ -146,6 +155,7 @@ AFRAME.registerComponent('hand-gestures', {
   collectGear(item, removeAfter = 0) {
     if (item.dataset.consumed) return;
     const gear = item.dataset.item;
+    playOnce(GEAR_SOUND, 0.9);
     if (gear === 'qps') this.consume(item, 'qps-collected', removeAfter);
     else this.consume(item, 'gear-collected', removeAfter);
     if (gear === 'qps') this.el.sceneEl.emit('gear-collected', { gear });
@@ -355,6 +365,7 @@ AFRAME.registerComponent('hand-gestures', {
 
     this.desktopHeld = item;
     this.drinkStart = 0;
+    playOnce(BOTTLE_SOUND, 0.8);
     item.removeAttribute('animation');
     this.el.sceneEl.emit('interaction-hint', { text: 'ÁGUA DE AMÊNDOA NA MÃO — aperte E de novo para beber' });
   },

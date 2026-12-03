@@ -174,10 +174,20 @@ export const LOBBY = {
   superposed: [{ x: 8, z: 10, offset: 0 }],
 };
 
-// Duo, lobby do OPERADOR: em vez da sala de treino, uma porta na parede direita
-// dá para um corredor longo e escuro (operator-corridor.js). A célula da porta é
-// 'F': não é desenhada como parede (dá para ver o corredor), mas bloqueia a passagem.
-export const LOBBY_CORRIDOR = { z: 7, doorX: 8, endX: 19, turn: [[19, 8], [19, 9], [18, 9], [17, 9]] };
+// Duo, lobby do OPERADOR (estilo FNaF 4): no lugar da porta amarela, a parede
+// do fundo ganha uma porta e uma janela que dão para um corredor que passa de
+// lado, atrás delas (operator-corridor.js). A fileira logo atrás da parede
+// (wallZ) é 'F' sob o lobby: não é desenhada como parede (a fachada com a porta
+// e a janela é montada à parte), mas bloqueia a passagem. O corredor tem duas
+// células de fundo (wallZ e hallZ) e segue para a direita até virar no fim.
+export const LOBBY_CORRIDOR = {
+  wallZ: 12,
+  hallZ: 13,
+  fromX: 1,
+  toX: 18,
+  doorCell: 6.2,
+  turn: [[18, 14], [18, 15], [17, 15], [1, 14], [1, 15]],
+};
 
 export function generateLobbyMap(size = MAZE_SIZE, { corridor = false } = {}) {
   const maze = Array.from({ length: size }, (_, z) => Array.from({ length: size }, (__, x) => (
@@ -186,10 +196,12 @@ export function generateLobbyMap(size = MAZE_SIZE, { corridor = false } = {}) {
   LOBBY.furniture.forEach(([x, z]) => { maze[z][x] = 'F'; });
   const room = LOBBY.trainingRoom;
   if (corridor) {
-    const { z, doorX, endX, turn } = LOBBY_CORRIDOR;
-    for (let x = doorX + 1; x <= Math.min(endX, size - 2); x += 1) maze[z][x] = '.';
+    const { wallZ, hallZ, fromX, toX, turn } = LOBBY_CORRIDOR;
+    for (let x = fromX; x <= Math.min(toX, size - 2); x += 1) {
+      maze[wallZ][x] = x <= LOBBY.maxX ? 'F' : '.';
+      maze[hallZ][x] = '.';
+    }
     turn.forEach(([x, cz]) => { if (x < size - 1 && cz < size - 1) maze[cz][x] = '.'; });
-    maze[z][doorX] = 'F';
   } else {
     for (let z = room.minZ; z <= room.maxZ; z += 1) {
       for (let x = room.minX; x <= room.maxX; x += 1) maze[z][x] = '.';

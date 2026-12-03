@@ -3,6 +3,8 @@
 // se afasta; voltando no meio do fechamento, ela reabre de onde estava.
 const DOOR_OPEN_END = 1.2;
 const DOOR_CLOSE_END = 2.4;
+// Som da porta abrindo (solo e explorador do duo).
+const DOOR_OPEN_SOUND = 'assets/audio/door-opening.mp3';
 
 AFRAME.registerComponent('door-proximity-animation', {
   schema: {
@@ -39,6 +41,18 @@ AFRAME.registerComponent('door-proximity-animation', {
     this.applyTime(0);
   },
 
+  playOpenSound() {
+    const now = performance.now();
+    if (now - (this.lastSound || 0) < 1500) return;
+    this.lastSound = now;
+    if (!this.sound) {
+      this.sound = new Audio(DOOR_OPEN_SOUND);
+      this.sound.volume = 0.7;
+    }
+    this.sound.currentTime = 0;
+    this.sound.play().catch(() => {});
+  },
+
   applyTime(time) {
     this.time = time;
     this.action.time = time;
@@ -59,6 +73,7 @@ AFRAME.registerComponent('door-proximity-animation', {
     if (distance <= this.data.radius && (this.state === 'closed' || this.state === 'closing')) {
       // Reabre a partir do ângulo atual (a metade de fechar é o espelho da de abrir).
       if (this.state === 'closing') this.applyTime(DOOR_CLOSE_END - this.time);
+      else this.playOpenSound();
       this.state = 'opening';
     } else if (distance > this.data.radius + this.data.closeMargin && (this.state === 'open' || this.state === 'opening')) {
       if (this.state === 'opening') this.applyTime(DOOR_CLOSE_END - this.time);

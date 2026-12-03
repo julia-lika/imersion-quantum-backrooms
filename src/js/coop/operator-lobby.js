@@ -3,13 +3,13 @@
 // do explorador, a IA e a sala; a VARREDURA é um botão no fundo do salão: é
 // preciso correr até lá para apertar (E, clique ou encostar a mão no VR).
 // A lógica de rede e do mundo fica em coop-host.js.
-import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=20261202-relay3';
+import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=20261203-fnaf1';
 import { drawOperatorMap } from './operator-map.js?v=20261202-duo1';
 import { normalizeRoomCode } from './coop-net.js?v=20261202-relay2';
 import { COOP } from './coop-world.js?v=20261202-duo2';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261202-duo1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261202-lobby1';
-import './operator-corridor.js?v=20261203-loop1';
+import './operator-corridor.js?v=20261203-fnaf1';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const $ = (id) => document.getElementById(id);
@@ -305,7 +305,7 @@ AFRAME.registerComponent('operator-lobby', {
   hideWelcomeSign() {
     document.querySelectorAll('[terminal-panel]').forEach((el) => {
       const title = el.getAttribute('terminal-panel')?.title || '';
-      if (/FASE 0|ESTAÇÃO 1|ESTAÇÃO 2|PAREDE DE TREINO|ENTIDADE/.test(title)) el.object3D.visible = false;
+      if (/FASE 0|ESTAÇÃO 1|ESTAÇÃO 2|PAREDE DE TREINO|ENTIDADE|SAÍDA/.test(title)) el.object3D.visible = false;
     });
     // As paredes de treino (salto de fase e visor) também não servem no duo.
     document.querySelectorAll('[training-wall]').forEach((el) => el.parentNode?.removeChild(el));

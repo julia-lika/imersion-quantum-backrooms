@@ -162,3 +162,16 @@ Provided by the project owner (original file names kept as reference):
 - `audio/operator-ambience.mp3` also loops in the single-player lobby and on floors 1 to 5.
 - `audio/solo-floors-6-10.mp3`: "voltage element" (moodmode, 217820). Loops on
   floors 6 to 10 of the single-player campaign.
+- `audio/door-opening.mp3`: "door opening" (dragon-studio, 454242). Plays when
+  the yellow door to the next floor opens (single player and duo explorer).
+- `audio/door-bang-echo.mp3`: "door bang echo" (tanweraman, 505135). Plays a
+  few times while the partygoer pounds on the operator's closed iron door.
+  `audio/door-bang.mp3` is its first hit alone, played when the door shuts.
+- `audio/almond-gulp.mp3`: one gulp cut from "gulping water" (freesound_community,
+  83421). Plays when the player drinks Almond Water.
+- `audio/almond-pickup.mp3`: "glass clink 7" (floraphonic, 188132). Plays when the
+  player picks up an Almond Water bottle (desktop and VR).
+- `audio/gear-pickup.mp3`: one pickup cut from "pickup plastic object"
+  (freesound_community, 91036). Plays when picking up the QPS, Q-LINK or Zeta Visor.
+- `audio/computer-click.mp3`: "computer mouse click" (universfield, 352734).
+  Plays when the lobby computer is clicked, opened with E or touched in VR.

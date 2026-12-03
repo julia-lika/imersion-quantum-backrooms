@@ -13,6 +13,7 @@ const $ = (id) => document.getElementById(id);
 let link = null;
 let posTimer = null;
 let sanity = 100;
+let energy = 100;
 let operatorAvatar = null;
 
 function scene() {
@@ -182,6 +183,7 @@ function sendPosition() {
     floor: window.quantumPlayer?.floor ?? 0,
     phase: window.quantumCoop?.phase,
     sanity,
+    energy: Math.round(energy),
     vr: inVr(),
     ghost,
   });
@@ -218,6 +220,17 @@ function handleMessage(message) {
     case 'op':
       updateOperatorAvatar(message);
       break;
+    case 'power': {
+      // Porta/luz do corredor do operador: gastam a energia do seu visor.
+      const before = window.quantumCoop.operatorPower;
+      const power = { door: Boolean(message.door), light: Boolean(message.light) };
+      window.quantumCoop.operatorPower = power;
+      const started = (power.door || power.light) && !(before?.door || before?.light);
+      if (started && window.quantumPlayer?.active) {
+        document.querySelector('a-scene')?.emit('interaction-hint', { text: 'O OPERADOR ESTÁ USANDO ENERGIA — a porta e a luz do corredor dele gastam a mesma reserva do seu visor' });
+      }
+      break;
+    }
     default:
       break;
   }
@@ -324,6 +337,7 @@ function bind() {
     // Sanidade acabou: jumpscare.
     if (sanity > 0 && detail.sanity <= 0 && window.quantumCoop?.role === 'explorer') playSound('jumpscare');
     sanity = detail.sanity;
+    if (Number.isFinite(detail.energy)) energy = detail.energy;
   });
   scene()?.addEventListener('maze-world-updated', () => window.setTimeout(tidyLobby, 0));
   window.setInterval(tidyLobby, 1000);

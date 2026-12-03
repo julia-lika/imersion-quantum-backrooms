@@ -818,6 +818,23 @@ function loseSanity() {
   }, 2400);
 }
 
+// Duo: a porta fechada e a luz acesa do corredor do operador gastam a mesma
+// reserva de energia do Visor Zeta (o operador manda o que está ligado).
+const OPERATOR_DOOR_DRAIN = 3;
+const OPERATOR_LIGHT_DRAIN = 2;
+function drainOperatorPower(events) {
+  const power = coop()?.operatorPower;
+  const draw = power ? (power.door ? OPERATOR_DOOR_DRAIN : 0) + (power.light ? OPERATOR_LIGHT_DRAIN : 0) : 0;
+  if (draw <= 0) return;
+  const dt = SURVIVAL_TICK_MS / 1000;
+  // Enquanto o operador puxa energia, a reserva não recarrega.
+  const recovered = survival.visor ? 0 : SURVIVAL.energyRecovery * dt;
+  const energy = Math.max(0, survival.energy - recovered - draw * dt);
+  const visor = survival.visor && energy > 0;
+  if (survival.visor && !visor && !events.includes('visor-depleted')) events.push('visor-depleted');
+  setVisor({ ...survival, energy, visor });
+}
+
 function updateSurvival() {
   if (!isActive()) {
     document.body.classList.remove('ghost-contact');
@@ -836,6 +853,7 @@ function updateSurvival() {
   });
 
   setVisor(result.state);
+  drainOperatorPower(result.events);
   setSanity(result.sanity);
   // Duo: preso numa jaula da IA, a sanidade escorre.
   if (coop()?.floor?.caged) {
@@ -1055,6 +1073,10 @@ function bindGameEvents() {
     window.quantumPlayer.eyesCovered = detail.covered;
   });
   scene.addEventListener('almond-water-drunk', ({ detail }) => {
+    // Um gole (solo e explorador do duo).
+    const gulp = new Audio('assets/audio/almond-gulp.mp3');
+    gulp.volume = 0.9;
+    gulp.play().catch(() => {});
     const restored = drinkAlmondWater(survival, game.current.sanity);
     survival = restored.state;
     setSanity(restored.sanity);
