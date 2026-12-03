@@ -401,12 +401,30 @@ const ENDING_STEPS = [
   { text: 'VOCÊ ESCAPOU DAS BACKROOMS.', color: '#fff4d6', ms: 4000 },
   { text: 'A AGENTE NÃO TEVE A MESMA SORTE.\nELA AINDA ESTÁ LÁ EMBAIXO.\nE A ENTIDADE AGORA SABE O SEU NOME.', color: '#ff5a4f', ms: 5500 },
   {
-    text: 'QUANTUM BACKROOMS\num jogo de Júlia Lika Ishikawa\n\nos andares nasceram de medições reais do ibm_fez\nmodelos 3D: OHR3D, peter.griffin, CrZ, PSX Liminal Kit, Oxygen\ntexturas: Yasu\n\nobrigada por jogar',
+    text: 'QUANTUM BACKROOMS\num jogo de Júlia Lika Ishikawa\n\nos andares nasceram de medições reais do ibm_fez\nmodelos 3D: OHR3D, peter.griffin, CrZ, PSX Liminal Kit, Oxygen\ntexturas: Yasu // som do final: arcaneaxolotl\n\nobrigada por jogar',
     color: '#f4dda1',
     ms: 7500,
     credits: true,
   },
 ];
+
+// Música do final (toca do clarão até a volta ao lobby, e some devagar).
+let endingMusic = null;
+function playEndingMusic(totalMs) {
+  endingMusic = endingMusic || new Audio('assets/audio/solo-ending.mp3');
+  endingMusic.currentTime = 0;
+  endingMusic.volume = 0.85;
+  endingMusic.play().catch(() => {});
+  window.setTimeout(() => {
+    const fade = window.setInterval(() => {
+      endingMusic.volume = Math.max(0, endingMusic.volume - 0.05);
+      if (endingMusic.volume <= 0) {
+        window.clearInterval(fade);
+        endingMusic.pause();
+      }
+    }, 150);
+  }, totalMs);
+}
 
 function escapeBackrooms() {
   transitioning = true;
@@ -416,6 +434,7 @@ function escapeBackrooms() {
   const scene = elements['backrooms-scene'];
   const total = ENDING_STEPS.reduce((sum, step) => sum + step.ms, 0);
   setHint('A ÚLTIMA PORTA SE ABRE', true);
+  playEndingMusic(total + 1500);
   elements['desktop-hint'].object3D.visible = false;
   document.body.classList.add('ending');
   // Clarão branco e depois tudo escurece: as frases ficam sozinhas na tela.

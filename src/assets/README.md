@@ -157,3 +157,5 @@ Provided by the project owner (original file names kept as reference):
   Plays for the explorer when the AI starts closing walls around them.
 - `audio/sanity-jumpscare.mp3`: "backrooms smiler jumpscare" (unr3al_backr00ms,
   123798). Plays when the explorer's sanity runs out.
+- `audio/solo-ending.mp3`: "looking for leviathans" (arcaneaxolotl, 391207).
+  Plays during the single-player ending.
