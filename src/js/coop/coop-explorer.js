@@ -79,7 +79,6 @@ function quantumLayer() {
 // Efeitos sonoros do explorador no duo.
 const SOUNDS = {
   walls: { src: 'assets/audio/walls-closing.mp3', volume: 0.8, gap: 8000 },
-  jumpscare: { src: 'assets/audio/sanity-jumpscare.mp3', volume: 1, gap: 3000 },
 };
 const soundAt = {};
 function playSound(name) {
@@ -355,8 +354,6 @@ function enterGame() {
 function bind() {
   scene()?.addEventListener('survival-updated', ({ detail }) => {
     if (!Number.isFinite(detail?.sanity)) return;
-    // Sanidade acabou: jumpscare.
-    if (sanity > 0 && detail.sanity <= 0 && window.quantumCoop?.role === 'explorer') playSound('jumpscare');
     sanity = detail.sanity;
     if (Number.isFinite(detail.energy)) energy = detail.energy;
     if (window.quantumCoop?.role === 'explorer') window.quantumCoop.energy = energy;

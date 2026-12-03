@@ -156,7 +156,7 @@ Provided by the project owner (original file names kept as reference):
 - `audio/walls-closing.mp3`: "high tension retro monster sfx" (kuzu420, 627754).
   Plays for the explorer when the AI starts closing walls around them.
 - `audio/sanity-jumpscare.mp3`: "backrooms smiler jumpscare" (unr3al_backr00ms,
-  123798). Plays when the explorer's sanity runs out.
+  123798). Plays when sanity runs out, in single player and for the duo explorer.
 - `audio/solo-ending.mp3`: "looking for leviathans" (arcaneaxolotl, 391207).
   Plays during the single-player ending.
 - `audio/operator-ambience.mp3` also loops in the single-player lobby and on floors 1 to 5.

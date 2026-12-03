@@ -785,17 +785,29 @@ function resetPlayerPosition() {
 }
 
 // Sanidade zerada: o jogador se perde e recomeça do andar 1.
+// Jumpscare do smiler ao zerar a sanidade: o mesmo no solo e no duo.
+const SANITY_SOUND = 'assets/audio/sanity-jumpscare.mp3';
+function playSanitySound() {
+  if (window.quantumSfx) window.quantumSfx.play(SANITY_SOUND, 1);
+  else {
+    const sound = new Audio(SANITY_SOUND);
+    sound.play().catch(() => {});
+  }
+}
+
 function loseSanity() {
   if (transitioning) return;
   if (coop()) {
     // O operador recomeça o andar 1 e manda de volta (enterCoopFloor).
     if (coopRequest) return;
+    playSanitySound();
     coopRequest = true;
     coop().send({ t: 'sanity-lost' });
     window.setTimeout(() => { coopRequest = false; }, 4000);
     return;
   }
 
+  playSanitySound();
   transitioning = true;
   window.quantumPlayer.active = false;
   document.body.classList.add('sanity-lost');

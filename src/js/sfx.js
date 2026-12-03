@@ -9,6 +9,7 @@
     'assets/audio/almond-gulp.mp3',
     'assets/audio/gear-pickup.mp3',
     'assets/audio/computer-click.mp3',
+    'assets/audio/sanity-jumpscare.mp3',
   ];
   const Context = window.AudioContext || window.webkitAudioContext;
   const context = Context ? new Context() : null;
