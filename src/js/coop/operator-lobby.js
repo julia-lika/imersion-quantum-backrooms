@@ -26,6 +26,7 @@ const STATION_CELLS = [[1, 9], [1, 10]];
 const QPS_DESK = { x: 1.34, z: STATION_Z.qlink, y: 0.728 };
 // O telão de slides sai da frente da janela (parede do fundo) para a parede esquerda.
 const SLIDES_CELL_Z = 7.2;
+const SLIDES_Y = 1.6;
 // Tamanho lógico do desenho; a textura tem 1,6x mais pixels para ficar nítida
 // no headset.
 const CANVAS_W = 1280;
@@ -337,14 +338,14 @@ AFRAME.registerComponent('operator-lobby', {
       el.setAttribute('terminal-panel', {
         title: 'QPS // TUTORIAL',
         subtitle: 'O CHIP QUÂNTICO',
-        body: 'O chip é o QPS. Ele mede o labirinto do explorador.\\n\\n1. Pegue o chip nesta mesa.\\n2. Conecte no COMPUTADOR do balcão (clique, E ou encoste a mão).\\n3. O telão e o seu pulso direito (desktop: M) mostram o mapa do explorador.',
+        body: 'O chip é o QPS. Ele mede o labirinto do explorador.\\n\\n1. Pegue o chip nesta mesa.\\n2. Conecte no COMPUTADOR do balcão (clique, E ou encoste a mão).\\n3. A estática do telão some e ele mostra o mapa do explorador.',
       });
     });
     const slides = document.querySelector('[quantum-slides]');
     if (slides && slides.dataset.operatorWall !== 'true') {
       slides.dataset.operatorWall = 'true';
-      const y = slides.getAttribute('position')?.y ?? 1.6;
-      slides.setAttribute('position', { x: at(0.5) + 0.03, y, z: at(SLIDES_CELL_Z) });
+      // Mesma altura do telão no lobby solo (LOBBY_SLIDES.y).
+      slides.setAttribute('position', { x: at(0.5) + 0.03, y: SLIDES_Y, z: at(SLIDES_CELL_Z) });
       slides.setAttribute('rotation', { x: 0, y: 90, z: 0 });
     }
   },
@@ -485,7 +486,14 @@ AFRAME.registerComponent('operator-lobby', {
     ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
     const mapSize = 760;
     drawOperatorMap(ctx, state, { x: 20, y: 20, size: mapSize }, now);
-    if (window.coopCorridorThreat) drawStatic(ctx, 20, 20, mapSize, mapSize, 'INTERFERÊNCIA');
+    // Sem o QPS conectado no computador, o telão fica em estática.
+    const linked = Boolean(window.quantumPlayer?.qpsLinked);
+    if (!linked) {
+      const step = window.quantumPlayer?.gear?.qps
+        ? 'PASSO 2: CONECTE O QPS NO COMPUTADOR DO BALCÃO'
+        : 'PASSO 1: PEGUE O QPS NA MESA DA PAREDE ESQUERDA';
+      drawStatic(ctx, 20, 20, mapSize, mapSize, 'SEM SINAL DO QPS', step);
+    } else if (window.coopCorridorThreat) drawStatic(ctx, 20, 20, mapSize, mapSize, 'INTERFERÊNCIA');
 
     const playing = host.playing();
     if (!playing) {
@@ -504,21 +512,6 @@ AFRAME.registerComponent('operator-lobby', {
         ? 'EXPLORADOR CONECTADO — ESPERANDO ELE ENTRAR NO JOGO'
         : 'O EXPLORADOR DIGITA ESTE CÓDIGO NA TELA INICIAL';
       wrap(ctx, waiting, 680).forEach((line, index) => ctx.fillText(line, 400, 520 + index * 38));
-    } else if (!window.quantumPlayer?.qpsLinked) {
-      // O QPS do operador é o que liga o mapa do explorador no telão.
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.9)';
-      ctx.fillRect(20, 20, mapSize, mapSize);
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#39ff88';
-      ctx.font = 'bold 54px "Courier New", monospace';
-      ctx.fillText('SEM SINAL DO QPS', 400, 330);
-      ctx.font = '28px "Courier New", monospace';
-      ctx.fillStyle = '#d8bc75';
-      const step = window.quantumPlayer?.gear?.qps
-        ? 'PASSO 2 DE 3: conecte o QPS no COMPUTADOR do balcão, aqui ao lado (clique, E ou encoste a mão no VR).'
-        : 'PASSO 1 DE 3: pegue o QPS na mesa da parede esquerda, perto do computador. Depois conecte no COMPUTADOR do balcão para ligar o mapa do explorador aqui.';
-      wrap(ctx, step, 680)
-        .forEach((line, index) => ctx.fillText(line, 400, 400 + index * 38));
     }
 
     // Painel lateral.
@@ -761,7 +754,7 @@ function drawExplorerQps(canvas) {
 }
 
 // Interferência: o partygoer parado na porta aberta do corredor corta o sinal.
-function drawStatic(ctx, x, y, w, h, label = 'SEM SINAL') {
+function drawStatic(ctx, x, y, w, h, label = 'SEM SINAL', detail = 'FECHE A PORTA DO CORREDOR') {
   ctx.save();
   ctx.fillStyle = '#0b0b0a';
   ctx.fillRect(x, y, w, h);
@@ -782,7 +775,7 @@ function drawStatic(ctx, x, y, w, h, label = 'SEM SINAL') {
   ctx.fillText(label, x + w / 2, y + h / 2 - 12);
   ctx.font = `${Math.round(w / 32)}px "Courier New", monospace`;
   ctx.fillStyle = '#d8bc75';
-  ctx.fillText('FECHE A PORTA DO CORREDOR', x + w / 2, y + h / 2 + 28);
+  wrap(ctx, detail, w - 60).slice(0, 2).forEach((line, index) => ctx.fillText(line, x + w / 2, y + h / 2 + 28 + index * Math.round(w / 26)));
   ctx.restore();
 }
 

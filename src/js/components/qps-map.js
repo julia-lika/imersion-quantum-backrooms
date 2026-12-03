@@ -17,6 +17,11 @@ const MAP_DIM = 'rgba(57, 255, 136, 0.45)';
 const MAP_FAINT = 'rgba(57, 255, 136, 0.12)';
 const MAP_MONO = '"Courier New", ui-monospace, monospace';
 
+// Duo, operador: sem mapa no pulso nem na tela (o mapa do explorador fica no telão).
+function operatorDuo() {
+  return Boolean(window.quantumCoop?.active && window.quantumCoop.role === 'operator');
+}
+
 AFRAME.registerComponent('qps-map', {
   schema: {
     hand: { type: 'string', default: 'right' },
@@ -62,6 +67,11 @@ AFRAME.registerComponent('qps-map', {
     this.onKey = (event) => {
       if (event.repeat || !window.quantumPlayer?.active) return;
       if (event.code === this.data.toggleKey) {
+        // Duo: o operador não tem mapa no pulso; o mapa do explorador fica só no telão.
+        if (operatorDuo()) {
+          this.el.sceneEl.emit('interaction-hint', { text: window.quantumPlayer?.qpsLinked ? 'O MAPA DO EXPLORADOR FICA SÓ NO TELÃO' : 'O MAPA DO EXPLORADOR FICA SÓ NO TELÃO — conecte o QPS no computador' });
+          return;
+        }
         this.desktopOpen = !this.desktopOpen;
         if (this.desktopOpen) this.draw();
       }
@@ -438,7 +448,8 @@ AFRAME.registerComponent('qps-map', {
         this.el.object3D.lookAt(head.world);
       }
     }
-    const onScreen = !tracker.inVr && this.desktopOpen && Boolean(window.quantumPlayer?.active);
+    if (operatorDuo()) show = false;
+    const onScreen = !tracker.inVr && this.desktopOpen && Boolean(window.quantumPlayer?.active) && !operatorDuo();
     this.screen.classList.toggle('open', onScreen);
     // Com o visor ligado no VR, o mapa aparece no visor (visor-hud) e precisa ser redesenhado.
     const visorView = tracker.inVr && Boolean(window.quantumPlayer?.visor && window.quantumPlayer?.active);

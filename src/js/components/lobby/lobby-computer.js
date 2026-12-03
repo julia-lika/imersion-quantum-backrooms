@@ -190,7 +190,7 @@ AFRAME.registerComponent('lobby-computer', {
     const bodies = {
       pick: 'TUTORIAL // PASSO 1 DE 3\n\nQPS NÃO DETECTADO\nPEGUE O CHIP NA MESA\nDA PAREDE ESQUERDA',
       connect: 'TUTORIAL // PASSO 2 DE 3\n\nQPS DETECTADO NA SUA MÃO\n> CLIQUE PARA CONECTAR',
-      done: 'TUTORIAL // CONCLUÍDO\n\nQPS CONECTADO ●\nMAPA DO EXPLORADOR NO TELÃO\nE NO SEU PULSO (M)',
+      done: 'TUTORIAL // CONCLUÍDO\n\nQPS CONECTADO ●\nMAPA DO EXPLORADOR\nLIGADO NO TELÃO',
     };
     return { title: 'TERMINAL DO OPERADOR', subtitle: 'QPS', body: bodies[step] };
   },
@@ -202,15 +202,15 @@ AFRAME.registerComponent('lobby-computer', {
     const at = order.indexOf(step);
     const mark = (index) => (at > index || step === 'done' ? '[X]' : at === index || (index === 1 && step === 'linking') ? '[>]' : '[ ]');
     const lines = [
-      'O QPS é o chip que mede o labirinto. Conectado a este terminal, ele manda o mapa do EXPLORADOR para o telão e para o seu pulso.',
+      'O QPS é o chip que mede o labirinto. Conectado a este terminal, ele manda o mapa do EXPLORADOR para o telão. Sem ele, o telão fica em estática.',
       '',
       `${mark(0)} 1. Pegue o QPS na mesa da parede esquerda, aqui perto (desktop: chegue perto; VR: estenda a mão).`,
       `${mark(1)} 2. Volte aqui e conecte o QPS: clique no computador, aperte E ou encoste a mão (VR).`,
-      `${step === 'done' ? '[X]' : '[ ]'} 3. Olhe o telão: o labirinto do explorador aparece nele e no seu pulso direito (desktop: M).`,
+      `${step === 'done' ? '[X]' : '[ ]'} 3. Olhe o telão: a estática some e o labirinto do explorador aparece nele.`,
       '',
       step === 'done'
         ? 'Pronto. Guie o explorador pela voz, use a VARREDURA no fundo do salão e vigie a porta do corredor.'
-        : step === 'linking' ? 'Sincronizando... não saia de perto.' : 'Sem o QPS conectado o telão fica sem sinal.',
+        : step === 'linking' ? 'Sincronizando... não saia de perto.' : 'Sem o QPS conectado o telão fica em estática.',
     ];
     return {
       title: 'TUTORIAL // QPS DO OPERADOR',

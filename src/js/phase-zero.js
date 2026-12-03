@@ -1073,7 +1073,7 @@ function bindGameEvents() {
     window.quantumPlayer.eyesCovered = detail.covered;
   });
   scene.addEventListener('operator-qps-linked', () => {
-    setHint('QPS CONECTADO — passo 3: o telão e o seu pulso direito (desktop: M) mostram o labirinto do explorador');
+    setHint('QPS CONECTADO — passo 3: a estática some e o telão mostra o labirinto do explorador');
   });
   scene.addEventListener('almond-water-drunk', ({ detail }) => {
     // Um gole (solo e explorador do duo).
