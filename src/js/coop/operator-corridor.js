@@ -37,13 +37,15 @@ const POUND_SOUND = 'assets/audio/door-bang-echo.mp3';
 const POUND_TIMES = 3;
 const POUND_GAP_MS = 2600;
 const MONSTER_HEIGHT = 1.95;
-const MONSTER_SPEED = 0.55;
+const MONSTER_SPEED = 1.1;
 const CLOSED_TO_LEAVE_MS = 10000;
 const DOOR_HEIGHT = 2.22;
 const FACADE_DEPTH = 0.1;
 const FAST = new URLSearchParams(location.search).get('corredor') === 'rapido';
-// Intervalo entre visitas (ms): 1 a 4 minutos (ou 15 a 35 s no modo de teste).
-const VISIT_GAP = FAST ? [15000, 35000] : [60000, 240000];
+// Primeira visita logo depois que o explorador começa a jogar (20 a 40 s) e,
+// depois, uma a cada 45 s a 2 min (ou 15 a 35 s no modo de teste).
+const FIRST_VISIT = FAST ? [8000, 12000] : [20000, 40000];
+const VISIT_GAP = FAST ? [15000, 35000] : [45000, 120000];
 // Luminárias do teto do corredor (em células, ao longo de X).
 const LAMP_CELLS = [2.5, 5.5, 9.5, 13.5, 16];
 // Cortinas de escuridão de través no corredor (em células ao longo de X): da
@@ -377,7 +379,7 @@ AFRAME.registerComponent('operator-corridor', {
   },
 
   scheduleVisit(now = performance.now()) {
-    const [min, max] = VISIT_GAP;
+    const [min, max] = this.visited ? VISIT_GAP : FIRST_VISIT;
     this.nextVisit = now + min + Math.random() * (max - min);
   },
 
@@ -385,6 +387,7 @@ AFRAME.registerComponent('operator-corridor', {
   startVisit() {
     if (!this.placed) return;
     this.monsterState = 'coming';
+    this.visited = true;
     this.closedSince = this.doorClosed ? performance.now() : null;
     this.pounds = 0;
     this.lastPound = 0;
