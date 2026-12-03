@@ -401,7 +401,7 @@ const ENDING_STEPS = [
   { text: 'VOCÊ ESCAPOU DAS BACKROOMS.', color: '#fff4d6', ms: 4000 },
   { text: 'A AGENTE NÃO TEVE A MESMA SORTE.\nELA AINDA ESTÁ LÁ EMBAIXO.\nE A ENTIDADE AGORA SABE O SEU NOME.', color: '#ff5a4f', ms: 5500 },
   {
-    text: 'QUANTUM BACKROOMS\num jogo de Júlia Lika Ishikawa\n\nos andares nasceram de medições reais do ibm_fez\nmodelos 3D: OHR3D, peter.griffin, CrZ, PSX Liminal Kit, Oxygen\ntexturas: Yasu // sons: arcaneaxolotl, moodmode\n\nobrigada por jogar',
+    text: 'QUANTUM BACKROOMS\num jogo de Júlia Lika Ishikawa\n\nos andares nasceram de medições reais do ibm_fez\nmodelos 3D: OHR3D, peter.griffin, CrZ, PSX Liminal Kit, Oxygen\ntexturas: Yasu // sons: godbi_3, arcaneaxolotl, moodmode\n\nobrigada por jogar',
     color: '#f4dda1',
     ms: 7500,
     credits: true,
@@ -1306,10 +1306,22 @@ renderTelemetry();
 window.setInterval(advanceStream, 1600);
 window.setInterval(updateSurvival, SURVIVAL_TICK_MS);
 
-// Solo, andares 6 a 10 (depois da agente): trilha em loop enquanto se joga.
+// Solo: lobby e andares 1 a 5 têm o ambiente das backrooms (o mesmo do lobby
+// do operador no duo); nos andares 6 a 10 (depois da agente) entra a trilha.
+let soloAmbience = null;
 let lateFloorsMusic = null;
 window.setInterval(() => {
   const floor = game.current.floor;
+  const calm = soloCampaign() && floor <= 5 && isActive();
+  if (calm && !soloAmbience) {
+    soloAmbience = new Audio('assets/audio/operator-ambience.mp3');
+    soloAmbience.loop = true;
+    soloAmbience.volume = 0.4;
+  }
+  if (soloAmbience) {
+    if (calm && soloAmbience.paused) soloAmbience.play().catch(() => {});
+    else if (!calm && !soloAmbience.paused) soloAmbience.pause();
+  }
   const on = soloCampaign() && floor >= 6 && floor <= 10 && isActive();
   if (on && !lateFloorsMusic) {
     lateFloorsMusic = new Audio('assets/audio/solo-floors-6-10.mp3');

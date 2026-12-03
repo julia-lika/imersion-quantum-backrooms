@@ -159,5 +159,6 @@ Provided by the project owner (original file names kept as reference):
   123798). Plays when the explorer's sanity runs out.
 - `audio/solo-ending.mp3`: "looking for leviathans" (arcaneaxolotl, 391207).
   Plays during the single-player ending.
+- `audio/operator-ambience.mp3` also loops in the single-player lobby and on floors 1 to 5.
 - `audio/solo-floors-6-10.mp3`: "voltage element" (moodmode, 217820). Loops on
   floors 6 to 10 of the single-player campaign.
