@@ -385,13 +385,26 @@ AFRAME.registerComponent('quantum-map', {
       { type: 'almond-water', cell: cells[1] },
       { type: 'almond-water', cell: cells[2] },
     ];
+    // Duo: na última fase do explorador fica o REPELENTE DE SORRISOS (a última
+    // porta só abre com ele; é o que afasta os partygoers do operador).
+    const coop = window.quantumCoop;
+    const lastPhase = coop?.active && coop.role === 'explorer' && coop.kind === 'phase' &&
+      coop.phase >= (coop.floor?.phases ?? 5);
+    if (lastPhase && !window.quantumPlayer?.repellent && cells[0]) {
+      items.push({ type: 'repellent', cell: cells[0] });
+      this.itemCells.push(cells[0]);
+    }
 
     items.forEach(({ type, cell }, index) => {
       const id = `${this.data.floor}-${type}-${index + 1}`;
       if (!cell || this.consumed.has(id)) return;
 
-      const item = type === 'qps' ? this.createQps() : this.createAlmondWater();
-      item.setAttribute('position', `${origin + cell.x * cellSize} 1.05 ${origin + cell.z * cellSize}`);
+      let item;
+      if (type === 'qps') item = this.createQps();
+      else if (type === 'repellent') item = this.createGear('repellent');
+      else item = this.createAlmondWater();
+      const y = type === 'repellent' ? 0.9 : 1.05;
+      item.setAttribute('position', `${origin + cell.x * cellSize} ${y} ${origin + cell.z * cellSize}`);
       item.dataset.item = type;
       item.dataset.itemId = id;
       this.el.appendChild(item);
@@ -433,6 +446,8 @@ AFRAME.registerComponent('quantum-map', {
       qps: { model: '#chip-qps-model', scale: 4, color: '#44ffcc' },
       qlink: { model: '#relogio-qlink-model', scale: 1.6, color: '#ff9a3c' },
       visor: { model: '#oculos-zeta-model', scale: 1.6, color: '#b46bff' },
+      // Lata de spray: o modelo vem em outra escala; ajusta para ~24 cm.
+      repellent: { model: 'url(assets/models/smile-repellent.glb)', scale: 1, color: '#ff4fd8', size: 0.24 },
     }[type];
     const gear = document.createElement('a-entity');
     const model = document.createElement('a-entity');
@@ -442,6 +457,12 @@ AFRAME.registerComponent('quantum-map', {
     // do giro (os modelos do pack não vêm centralizados).
     model.addEventListener('model-loaded', () => {
       gear.object3D.updateMatrixWorld(true);
+      if (config.size) {
+        const raw = new THREE.Box3().setFromObject(model.object3D).getSize(new THREE.Vector3());
+        const largest = Math.max(raw.x, raw.y, raw.z);
+        if (largest > 0) model.object3D.scale.multiplyScalar(config.size / largest);
+        gear.object3D.updateMatrixWorld(true);
+      }
       const box = new THREE.Box3().setFromObject(model.object3D);
       if (box.isEmpty()) return;
       const center = gear.object3D.worldToLocal(box.getCenter(new THREE.Vector3()));

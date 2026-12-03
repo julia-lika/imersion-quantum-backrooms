@@ -32,8 +32,8 @@ const TOUCH_RADIUS = 0.2;
 const GEAR_TOUCH_RADIUS = 0.28;
 const DESKTOP_GRAB_RADIUS = 1.3;
 // Equipamentos que se pegam uma vez e ficam com o jogador.
-const GEAR_TYPES = new Set(['qps', 'qlink', 'visor']);
-const GEAR_NAMES = { qps: 'QPS (chip quântico)', qlink: 'Q-LINK (relógio)', visor: 'VISOR ZETA (óculos)' };
+const GEAR_TYPES = new Set(['qps', 'qlink', 'visor', 'repellent']);
+const GEAR_NAMES = { qps: 'QPS (chip quântico)', qlink: 'Q-LINK (relógio)', visor: 'VISOR ZETA (óculos)', repellent: 'REPELENTE DE SORRISOS (spray)' };
 const DESKTOP_DRINK_MS = 700;
 
 AFRAME.registerComponent('hand-gestures', {
@@ -157,6 +157,8 @@ AFRAME.registerComponent('hand-gestures', {
     const gear = item.dataset.item;
     playOnce(GEAR_SOUND, 0.9);
     if (gear === 'qps') this.consume(item, 'qps-collected', removeAfter);
+    // Duo: o repelente de sorrisos (última fase) não é um equipamento do lobby.
+    else if (gear === 'repellent') this.consume(item, 'repellent-collected', removeAfter);
     else this.consume(item, 'gear-collected', removeAfter);
     if (gear === 'qps') this.el.sceneEl.emit('gear-collected', { gear });
   },

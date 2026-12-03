@@ -232,8 +232,8 @@ function checkDoorMeasurement() {
 // e, no lobby, este texto volta no lugar delas.
 const SOLO_LOBBY_HINT = 'LOBBY DE TREINAMENTO — pegue os 3 instrumentos nas estações (Q-LINK, Visor Zeta e QPS) e leia a missão no computador da mesa';
 const OPERATOR_HINT = 'OPERADOR — tutorial: pegue o QPS na mesa da parede esquerda (perto do computador) e conecte no COMPUTADOR do balcão para ligar o mapa do explorador no telão. A VARREDURA fica no fundo do salão: corra até lá e aperte (E, clique ou encoste a mão no VR). O microfone liga e desliga no botão ao lado do telão (ou V)';
-const DUO_LOBBY_HINT = 'SEU LOBBY — há uma transmissão do operador no computador da mesa. Pegue o Visor Zeta e siga pela porta: são 5 fases até a sala dele';
-const DUO_ARRIVAL_HINT = 'SALA DO OPERADOR — você chegou com segurança. Procure o operador aqui no lobby';
+const DUO_LOBBY_HINT = 'SEU LOBBY — há uma transmissão do operador e um arquivo no computador da mesa. Pegue o Visor Zeta e siga pela porta: são 5 fases até a sala dele, e o REPELENTE DE SORRISOS está na última';
+const DUO_ARRIVAL_HINT = 'SALA DO OPERADOR — você chegou com o repelente e os partygoers fugiram. Procure o operador aqui no lobby';
 const lobbyHint = () => {
   if (operatorMode()) return OPERATOR_HINT;
   if (coop()) return coop().kind === 'arrival' ? DUO_ARRIVAL_HINT : DUO_LOBBY_HINT;
@@ -721,6 +721,12 @@ function transitionToNextFloor() {
       return;
     }
     if (!game.current.measured || coopRequest || transitioning) return;
+    // Última fase: sem o repelente de sorrisos a porta não deixa passar.
+    if (coop().phase >= (coop().floor?.phases ?? 5) && !window.quantumPlayer.repellent) {
+      setHint('A PORTA NÃO ABRE — sem o REPELENTE DE SORRISOS você não passa. A lata de spray está em algum lugar desta fase');
+      window.setTimeout(() => document.querySelector('[floor-transition]')?.components['floor-transition']?.reset(), 2500);
+      return;
+    }
     coopRequest = true;
     coop().send({ t: 'stairs' });
     setHint('NA PORTA — passando para a próxima fase');
@@ -1044,7 +1050,7 @@ function bindGameEvents() {
     if (coop()) {
       setHint(coop().kind === 'arrival'
         ? 'TRANSMISSÃO ENCERRADA — o operador está aqui com você'
-        : 'TRANSMISSÃO RECEBIDA — chegue à sala do operador, 5 fases abaixo. Escute a voz dele');
+        : 'TRANSMISSÃO RECEBIDA — o operador está cercado de partygoers. Ache o REPELENTE DE SORRISOS na fase 5 e leve até ele. Clique de novo para o próximo arquivo');
       return;
     }
     if (window.quantumPlayer.missionRead) return;
@@ -1072,6 +1078,13 @@ function bindGameEvents() {
   scene.addEventListener('eyes-covered', ({ detail }) => {
     survival = { ...survival, eyesCovered: detail.covered };
     window.quantumPlayer.eyesCovered = detail.covered;
+  });
+  // Duo: o explorador achou o repelente de sorrisos na última fase.
+  scene.addEventListener('repellent-collected', () => {
+    window.quantumPlayer.repellent = true;
+    scene.emit('screen-effect', { type: 'flash', color: '#ff4fd8', duration: 600, peak: 0.3 });
+    setHint('REPELENTE DE SORRISOS — é isso que afasta os partygoers do operador. Agora ache a porta e leve até ele');
+    coop()?.send({ t: 'repellent' });
   });
   scene.addEventListener('operator-qps-linked', () => {
     setHint('QPS CONECTADO — passo 3: a estática some e o telão mostra o labirinto do explorador');
@@ -1272,7 +1285,7 @@ function coopPhaseName(message) {
 }
 
 function coopEnterHint(message) {
-  if (message.kind === 'arrival') return 'VOCÊ CHEGOU À SALA DO OPERADOR — procure o operador aqui no lobby';
+  if (message.kind === 'arrival') return 'VOCÊ CHEGOU À SALA DO OPERADOR COM O REPELENTE — os partygoers fogem do spray. Procure o operador aqui no lobby';
   if (message.floor === 1) return 'FASE 1 DE 5 — o labirinto vai tentar te encurralar. Paredes que tremeluzem estão em superposição: podem colapsar em parede ou passagem. Ouça o operador';
   return `${coopPhaseName(message)} — o labirinto aprende com você: as jogadas ficam mais espertas`;
 }

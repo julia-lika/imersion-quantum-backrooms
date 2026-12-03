@@ -151,7 +151,7 @@ AFRAME.registerComponent('lobby-computer', {
         subtitle: 'OPERADOR',
         body: this.open
           ? 'TRANSMISSÃO ABERTA\nSinal instável...'
-          : 'SINAL FRACO ▂▃▁▂\nORIGEM: 5 NÍVEIS ABAIXO\n\n1 TRANSMISSÃO DO OPERADOR',
+          : 'SINAL FRACO ▂▃▁▂\nORIGEM: 5 NÍVEIS ABAIXO\n\n1 TRANSMISSÃO + 1 ARQUIVO',
       },
       operator: this.operatorScreen(),
       arrival: {
@@ -236,7 +236,7 @@ AFRAME.registerComponent('lobby-computer', {
   refreshMessage() {
     const story = this.story();
     const config = this.messageFor(story);
-    const key = `${story}:${story === 'operator' ? this.operatorStep() : ''}`;
+    const key = `${story}:${story === 'operator' ? this.operatorStep() : ''}:${this.fileIndex || 0}`;
     if (key === this.messageKey) return;
     this.messageKey = key;
     this.messageStory = story;
@@ -270,42 +270,85 @@ AFRAME.registerComponent('lobby-computer', {
     this.el.appendChild(this.message);
   },
 
-  // Texto do painel conforme a história (solo, lobby do explorador no duo, chegada).
-  messageFor(story) {
+  // Arquivos do computador, conforme a história. Clicar passa para o próximo
+  // arquivo; depois do último, fecha. Solo: o arquivo da agente. Duo,
+  // explorador: a transmissão do operador e o arquivo sobre os partygoers.
+  // Duo, operador: tutorial do QPS, da porta e o arquivo sobre a Bactéria.
+  filesFor(story) {
+    const panel = (title, subtitle, body, size = {}) => ({
+      title, subtitle, body, footer: '', width: 1.4, height: 1.15, fontSize: 25, blink: false, ...size,
+    });
     if (story === 'duo') {
-      return {
-        title: 'TRANSMISSÃO // CANAL SEGURO',
-        subtitle: 'OPERADOR',
-        body: [
+      return [
+        panel('TRANSMISSÃO // CANAL SEGURO', 'OPERADOR', [
           'Se você está lendo isto, conseguiu entrar. Não temos muito tempo.',
           '',
-          'Estou numa sala segura, cinco níveis abaixo de você. Daqui eu vejo o labirinto inteiro; você não. E ele está aprendendo com você: mede cada passo e muda as paredes para te encurralar.',
+          'Sou o agente operador. Estou preso num quarto cinco níveis abaixo de você, e ele está cheio de PARTYGOERS: os sorridentes das backrooms. Eles rondam a minha porta. Eu seguro a porta de ferro enquanto a energia aguenta, mas não vou aguentar para sempre.',
           '',
-          'Quando uma parede tremer em roxo, ela ainda não decidiu o que é. Quando colapsar, pode virar parede ou passagem.',
+          'Você precisa achar o REPELENTE DE SORRISOS. É uma lata de spray perdida na última fase, a quinta. Só ele afasta os partygoers daqui. A última porta não deixa você passar sem ele.',
           '',
-          'Pegue o Visor Zeta na mesa, escute a minha voz e não pare. Atravesse as cinco portas e venha até mim. Eu te espero aqui.',
-        ].join('\\n'),
-        footer: '> TOQUE OU CLIQUE NO COMPUTADOR PARA FECHAR',
-        width: 1.35,
-        height: 1.15,
-        fontSize: 26,
-        blink: false,
-      };
+          'Daqui eu vejo o labirinto inteiro; você não. E ele aprende com você: quando uma parede tremer em roxo, ela ainda não decidiu se é parede ou passagem.',
+          '',
+          'Pegue o Visor Zeta na mesa, escute a minha voz e não pare. Leia o próximo arquivo: você precisa saber o que me cerca.',
+        ].join('\\n'), { height: 1.25, fontSize: 24 }),
+        panel('ARQUIVO 2 // CONFIDENCIAL', 'ENTIDADES', [
+          'ARQUIVO 2 // PARTYGOERS (SMILERS)',
+          '',
+          'Entidades altas, amarelas, com um sorriso largo pintado no rosto e às vezes um balão na mão. Parecem festeiros. Não são.',
+          '',
+          'Andam devagar pelos corredores escuros e somem quando alguém olha direto. Sempre voltam. Batem nas portas até elas cederem, e o eco das pancadas dura muito depois de pararem.',
+          '',
+          'Luz forte espanta por pouco tempo. Porta de ferro fechada segura por um tempo. O que afasta de vez é o REPELENTE DE SORRISOS: um spray de fórmula desconhecida que eles não suportam.',
+          '',
+          'Se um sorriso aparecer no escuro, não corra na direção dele.',
+        ].join('\\n')),
+      ];
     }
     if (story === 'arrival') {
-      return {
-        title: 'TRANSMISSÃO // CANAL SEGURO',
-        subtitle: 'OPERADOR',
-        body: 'Você conseguiu.\\n\\nO sinal agora vem desta sala. Tire os olhos da tela e olhe em volta: eu estou aqui.',
-        footer: '> TOQUE OU CLIQUE NO COMPUTADOR PARA FECHAR',
-        width: 1.3,
-        height: 0.8,
-        fontSize: 30,
-        blink: false,
-      };
+      return [panel('TRANSMISSÃO // CANAL SEGURO', 'OPERADOR', 'Você conseguiu.\\n\\nO sinal agora vem desta sala. Tire os olhos da tela e olhe em volta: eu estou aqui.', { width: 1.3, height: 0.8, fontSize: 30 })];
     }
-    if (story === 'operator') return this.operatorMessage();
-    return this.soloMessage;
+    if (story === 'operator') {
+      return [
+        this.operatorMessage(),
+        panel('TUTORIAL // PORTA DO CORREDOR', 'PARTYGOERS', [
+          'ARQUIVO 2 // A PORTA E OS PARTYGOERS',
+          '',
+          'Do outro lado da porta passa um corredor que não acaba. De tempos em tempos um partygoer vem por ele (você vai ouvir os gritos chegando).',
+          '',
+          '1. BOTÃO VERMELHO: fecha a porta de ferro. Com ele na porta, segure fechada por 10 segundos seguidos e ele vai embora. Ele vai esmurrar a porta enquanto isso.',
+          '2. BOTÃO BRANCO: acende o corredor. Serve para ver se tem alguém vindo.',
+          '3. ENERGIA: porta fechada e luz acesa gastam a mesma reserva do Visor Zeta do explorador. Se zerar, a porta abre e a luz apaga. Não deixe ligado à toa.',
+          '4. Se ele chegar com a porta aberta, o telão perde o sinal até você fechar a porta pelos 10 segundos.',
+          '',
+          'O painel fica na parede direita, perto da porta. Desktop: clique ou E olhando para o botão. VR: encoste a mão.',
+          '',
+          'O explorador está atrás do REPELENTE DE SORRISOS, na quinta fase. Quando ele chegar com o spray, os partygoers vão embora de vez.',
+        ].join('\\n'), { height: 1.3, fontSize: 23 }),
+        panel('ARQUIVO 3 // CONFIDENCIAL', 'BACKROOMS BACTERIA', [
+          'ENTIDADE: BACTERIA (BACKROOMS BACTERIA)',
+          '',
+          'A caçadora do Level 0. Alta e magra, toda preta, com braços e pernas compridos demais e movimentos que travam e saltam como um vídeo corrompido. Dizem que começou como algo minúsculo, uma colônia na umidade do carpete, e cresceu.',
+          '',
+          'Ela anda pelos corredores sem parar e segue o explorador pelo caminho mais curto. Encarar a Bacteria de perto acumula exposição: depois de alguns segundos olhando, a sanidade despenca de uma vez. O explorador deve cobrir os olhos com as duas mãos.',
+          '',
+          'Encostar nela é quase fatal. Água de Amêndoa recupera sanidade e energia.',
+          '',
+          'No telão ela aparece como um ponto vermelho piscando quando chega perto do explorador. Avise pela voz e indique outro caminho.',
+        ].join('\\n')),
+      ];
+    }
+    return [this.soloMessage];
+  },
+
+  messageFor(story) {
+    const files = this.filesFor(story);
+    const index = Math.min(this.fileIndex || 0, files.length - 1);
+    const file = files[index];
+    const last = index >= files.length - 1;
+    const footer = files.length > 1
+      ? `> ARQUIVO ${index + 1}/${files.length} — ${last ? 'TOQUE OU CLIQUE PARA FECHAR' : 'TOQUE OU CLIQUE PARA O PRÓXIMO ARQUIVO'}`
+      : '> TOQUE OU CLIQUE NO COMPUTADOR PARA FECHAR';
+    return { ...file, footer };
   },
 
   // Clique do mouse ao mexer no computador (clique, E ou toque no VR).
@@ -328,8 +371,18 @@ AFRAME.registerComponent('lobby-computer', {
       this.el.sceneEl.emit('interaction-hint', { text: 'CONECTANDO O QPS — sincronizando com o explorador...' });
       this.open = false;
     }
+    // Aberto e com mais arquivos: passa para o próximo em vez de fechar.
+    const files = this.filesFor(this.story());
+    if (!silent && this.open && (this.fileIndex || 0) < files.length - 1) {
+      this.fileIndex = (this.fileIndex || 0) + 1;
+      this.refreshMessage();
+      return;
+    }
     this.open = !this.open;
-    if (this.open) this.refreshMessage();
+    if (this.open) {
+      this.fileIndex = 0;
+      this.refreshMessage();
+    }
     this.message.object3D.visible = this.open;
     this.ring.object3D.visible = !this.open;
     this.drawScreen();

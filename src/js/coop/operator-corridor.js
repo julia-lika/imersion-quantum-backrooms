@@ -453,9 +453,33 @@ AFRAME.registerComponent('operator-corridor', {
     this.monster.object3D.rotation.set(0, Math.atan2(dx, dz), 0);
   },
 
+  // Duo: o explorador chegou à sala com o repelente de sorrisos: os partygoers
+  // fogem e não voltam mais. Antes disso, avisa quando ele acha a lata.
+  checkRepellent() {
+    const host = window.coopOperator;
+    if (!host) return false;
+    if (host.repellent && !this.repellentFound) {
+      this.repellentFound = true;
+      hint('O EXPLORADOR ACHOU O REPELENTE DE SORRISOS — segure a porta até ele chegar aqui');
+    }
+    const repelled = Boolean(host.repellent && host.world?.state?.kind === 'arrival');
+    if (repelled && !this.repelled) {
+      this.repelled = true;
+      hint('O EXPLORADOR CHEGOU COM O REPELENTE — os partygoers fugiram do corredor');
+      if (this.monsterState === 'coming' || this.monsterState === 'door') {
+        this.monsterState = 'leaving';
+        this.stopApproach();
+        this.setThreat(false);
+      }
+    }
+    return this.repelled;
+  },
+
   updateMonster(now, dt) {
-    // Só aparece com a partida em andamento (explorador jogando).
-    if (this.monsterState === 'away' && !window.coopOperator?.playing?.()) {
+    // Só aparece com a partida em andamento (explorador jogando) e enquanto o
+    // repelente não chegou.
+    const repelled = this.checkRepellent();
+    if (this.monsterState === 'away' && (repelled || !window.coopOperator?.playing?.())) {
       this.nextVisit = null;
       return;
     }
@@ -843,6 +867,10 @@ AFRAME.registerComponent('operator-corridor', {
       ctx.fillStyle = '#ff5a4e';
       ctx.font = 'bold 20px "Courier New", monospace';
       ctx.fillText('SEM ENERGIA', width / 2, height - 20);
+    } else if (this.repelled) {
+      ctx.fillStyle = '#ff9ae8';
+      ctx.font = 'bold 18px "Courier New", monospace';
+      ctx.fillText('REPELENTE NA SALA — CORREDOR LIVRE', width / 2, height - 20);
     } else if (this.monsterState && this.monsterState !== 'away' && this.monsterState !== 'leaving') {
       const held = this.closedSince === null ? 0 : (performance.now() - this.closedSince) / 1000;
       const left = Math.max(0, Math.ceil(CLOSED_TO_LEAVE_MS / 1000 - held));

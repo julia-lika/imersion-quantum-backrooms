@@ -217,6 +217,13 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
         record('mute', { who: 'explorer', muted: host.explorerMuted });
         log(host.explorerMuted ? 'O explorador mutou o microfone' : 'O explorador abriu o microfone');
         break;
+      case 'repellent':
+        if (!host.repellent) {
+          host.repellent = true;
+          record('repellent', {});
+          log('O explorador achou o REPELENTE DE SORRISOS');
+        }
+        break;
       case 'visor':
         record('visor', { on: Boolean(message.on), energy: message.energy });
         break;

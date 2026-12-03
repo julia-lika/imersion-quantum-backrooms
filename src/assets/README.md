@@ -175,3 +175,9 @@ Provided by the project owner (original file names kept as reference):
   (freesound_community, 91036). Plays when picking up the QPS, Q-LINK or Zeta Visor.
 - `audio/computer-click.mp3`: "computer mouse click" (universfield, 352734).
   Plays when the lobby computer is clicked, opened with E or touched in VR.
+
+`models/smile-repellent.glb` is "low poly blank spray can" by joaquimbonazza,
+licensed CC BY 4.0. Textures were resized to 512 px with gltf-transform
+(3.6 MB → 0.23 MB). In duo it is the REPELENTE DE SORRISOS found in the last phase.
+Attribution: joaquimbonazza (https://sketchfab.com/joaquimbonazza)
+Source: https://sketchfab.com/3d-models/low-poly-blank-spray-can-1e236a02ccb1463da7e17265351e242f
