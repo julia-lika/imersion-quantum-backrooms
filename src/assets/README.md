@@ -141,3 +141,19 @@ licensed CC BY 4.0. Textures were resized to 1024 px with gltf-transform
 (10.7 MB → 3.5 MB).
 Attribution: FilinMinv (https://sketchfab.com/FilinMinv)
 Source: https://sketchfab.com/3d-models/partygoer-from-backrooms-updated-472b932845a447a788712a81305526c6
+
+## Duo sounds
+
+Provided by the project owner (original file names kept as reference):
+
+- `audio/operator-ambience.mp3`: "backrooms ambience 2" (godbi_3, 522106). The
+  operator's looping ambience in their lobby.
+- `audio/explorer-ambience.mp3`: "whose is this creepy ambient sound"
+  (u_sw4m729ttd, 232423). The explorer's looping ambience in the backrooms.
+- `audio/partygoer-approach.mp3`: "creature screams in the distance"
+  (distancingmyselffromthis, 223558). Plays while the partygoer walks down the
+  operator's corridor.
+- `audio/walls-closing.mp3`: "high tension retro monster sfx" (kuzu420, 627754).
+  Plays for the explorer when the AI starts closing walls around them.
+- `audio/sanity-jumpscare.mp3`: "backrooms smiler jumpscare" (unr3al_backr00ms,
+  123798). Plays when the explorer's sanity runs out.

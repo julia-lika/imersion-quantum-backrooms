@@ -74,7 +74,29 @@ function quantumLayer() {
   return el;
 }
 
+// Efeitos sonoros do explorador no duo.
+const SOUNDS = {
+  walls: { src: 'assets/audio/walls-closing.mp3', volume: 0.8, gap: 8000 },
+  jumpscare: { src: 'assets/audio/sanity-jumpscare.mp3', volume: 1, gap: 3000 },
+};
+const soundAt = {};
+function playSound(name) {
+  const sound = SOUNDS[name];
+  const now = performance.now();
+  if (!sound || now - (soundAt[name] || -1e9) < sound.gap) return;
+  soundAt[name] = now;
+  sound.audio = sound.audio || new Audio(sound.src);
+  sound.audio.volume = sound.volume;
+  sound.audio.currentTime = 0;
+  sound.audio.play().catch(() => {});
+}
+
+let quantumCount = 0;
 function showQuantum(message) {
+  const count = message.kind === 'phase' ? (message.quantum || []).length : 0;
+  // Paredes começando a encurralar (nova superposição): som de tensão.
+  if (count > 0 && quantumCount === 0 && window.quantumPlayer?.active) playSound('walls');
+  quantumCount = count;
   const layer = quantumLayer();
   const apply = () => layer.components['coop-quantum-cells']?.setCells(message.kind === 'phase' ? (message.quantum || []) : []);
   if (layer.components['coop-quantum-cells']) apply();
@@ -189,6 +211,7 @@ function handleMessage(message) {
       game()?.coopDoorMeasured(message);
       break;
     case 'fx':
+      if (message.kind === 'trapped') playSound('walls');
       game()?.coopEffect(message.kind);
       break;
     case 'op':
@@ -274,6 +297,22 @@ function toggleMute() {
 
 // Entrar no jogo: some o botão extra e tira o foco de qualquer campo da tela
 // inicial, senão as teclas (WASD, H, X...) iriam para o campo do código.
+// Som ambiente das backrooms, só para o explorador, enquanto ele está jogando.
+// (O clique em CONECTAR já liberou o áudio da página.)
+let ambience = null;
+function updateAmbience() {
+  const coop = window.quantumCoop;
+  const playing = Boolean(coop?.active && coop.role === 'explorer' && window.quantumPlayer?.active);
+  if (playing && !ambience) {
+    ambience = new Audio('assets/audio/explorer-ambience.mp3');
+    ambience.loop = true;
+    ambience.volume = 0.45;
+  }
+  if (!ambience) return;
+  if (playing && ambience.paused) ambience.play().catch(() => {});
+  else if (!playing && !ambience.paused) ambience.pause();
+}
+
 function enterGame() {
   $('coop-enter').hidden = true;
   document.activeElement?.blur?.();
@@ -282,10 +321,14 @@ function enterGame() {
 
 function bind() {
   scene()?.addEventListener('survival-updated', ({ detail }) => {
-    if (Number.isFinite(detail?.sanity)) sanity = detail.sanity;
+    if (!Number.isFinite(detail?.sanity)) return;
+    // Sanidade acabou: jumpscare.
+    if (sanity > 0 && detail.sanity <= 0 && window.quantumCoop?.role === 'explorer') playSound('jumpscare');
+    sanity = detail.sanity;
   });
   scene()?.addEventListener('maze-world-updated', () => window.setTimeout(tidyLobby, 0));
   window.setInterval(tidyLobby, 1000);
+  window.setInterval(updateAmbience, 500);
   $('coop-enter').addEventListener('click', enterGame);
   $('start-game').addEventListener('click', () => {
     $('coop-enter').hidden = true;

@@ -17,6 +17,8 @@ const TOUCH_RADIUS = 0.085;
 const PRESS_DISTANCE = 1.7;
 const DOOR_SECONDS = 0.9;
 const MONSTER_MODEL = 'url(assets/models/partygoer.glb)';
+const APPROACH_SOUND = 'assets/audio/partygoer-approach.mp3';
+const AMBIENCE_SOUND = 'assets/audio/operator-ambience.mp3';
 const MONSTER_HEIGHT = 1.95;
 const MONSTER_SPEED = 0.55;
 const CLOSED_TO_LEAVE_MS = 10000;
@@ -81,6 +83,8 @@ AFRAME.registerComponent('operator-corridor', {
   remove() {
     this.el.sceneEl.removeEventListener('maze-world-updated', this.onWorld);
     window.removeEventListener('keydown', this.onKey);
+    this.stopApproach();
+    this.ambience?.pause();
   },
 
   // O lobby pode ter sido desenhado antes de virar operador: redesenha com o corredor.
@@ -249,6 +253,7 @@ AFRAME.registerComponent('operator-corridor', {
     if (!this.placed) return;
     this.monsterState = 'coming';
     this.closedSince = this.doorClosed ? performance.now() : null;
+    this.playApproach();
     this.monsterX = this.farX;
     this.monster.object3D.visible = true;
     this.placeMonster();
@@ -256,6 +261,21 @@ AFRAME.registerComponent('operator-corridor', {
     // As luzes do corredor tremem quando ele chega.
     this.lightGlitchUntil = performance.now() + 1500;
     hint('PASSOS NO CORREDOR — algo está vindo. Feche a porta e segure 10 s');
+  },
+
+  // Som da criatura enquanto ela vem pelo corredor (mais alto quanto mais perto).
+  playApproach() {
+    if (!this.approach) {
+      this.approach = new Audio(APPROACH_SOUND);
+      this.approach.loop = true;
+    }
+    this.approach.currentTime = 0;
+    this.approach.volume = 0.35;
+    this.approach.play().catch(() => {});
+  },
+
+  stopApproach() {
+    if (this.approach && !this.approach.paused) this.approach.pause();
   },
 
   placeMonster() {
@@ -282,6 +302,7 @@ AFRAME.registerComponent('operator-corridor', {
         if (this.closedSince === null) this.closedSince = now;
         if (now - this.closedSince >= CLOSED_TO_LEAVE_MS) {
           this.monsterState = 'leaving';
+          this.stopApproach();
           this.setThreat(false);
           this.el.sceneEl.emit('operator-corridor', { monster: 'leaving' });
           hint('OS PASSOS SE AFASTAM — ele foi embora (por enquanto)');
@@ -293,8 +314,14 @@ AFRAME.registerComponent('operator-corridor', {
 
     if (this.monsterState === 'coming') {
       this.monsterX = Math.max(this.stopX, this.monsterX - MONSTER_SPEED * dt);
+      if (this.approach) {
+        const t = 1 - (this.monsterX - this.stopX) / Math.max(0.01, this.farX - this.stopX);
+        // Porta fechada abafa o som.
+        this.approach.volume = Math.min(1, (0.3 + 0.7 * t) * (this.doorClosed ? 0.45 : 1));
+      }
       if (this.monsterX <= this.stopX) {
         this.monsterState = 'door';
+        this.stopApproach();
         if (!this.doorClosed) this.scare();
       }
     } else if (this.monsterState === 'door') {
@@ -607,7 +634,24 @@ AFRAME.registerComponent('operator-corridor', {
     return best;
   },
 
+  // Som ambiente do lobby do operador, enquanto ele está no jogo.
+  updateAmbience() {
+    const on = Boolean(window.quantumPlayer?.active && window.quantumPlayer.floor === 0);
+    if (on && !this.ambience) {
+      this.ambience = new Audio(AMBIENCE_SOUND);
+      this.ambience.loop = true;
+      this.ambience.volume = 0.4;
+    }
+    if (!this.ambience) return;
+    if (on && this.ambience.paused) this.ambience.play().catch(() => {});
+    else if (!on && !this.ambience.paused) this.ambience.pause();
+  },
+
   tick(time, delta) {
+    if (time - (this.lastAmbience || 0) > 500) {
+      this.lastAmbience = time;
+      this.updateAmbience();
+    }
     if (!this.placed) {
       if (window.quantumPlayer?.floor === 0 && time - (this.lastCheck || 0) > 1500) {
         this.lastCheck = time;
