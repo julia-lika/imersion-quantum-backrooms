@@ -98,9 +98,36 @@ function localLink(link, events) {
 // retransmite quando a conexão direta não fecha (NAT restrito, rede da
 // faculdade, Wi-Fi com isolamento de clientes). Um TURN próprio pode ser passado
 // pela URL: ?turn=turn:host:3478&turnuser=USUARIO&turnpass=SENHA (nos dois lados).
+// TURN pela porta 443 (TLS): passa por quase qualquer firewall de faculdade.
+// Conta grátis no Metered (https://www.metered.ca/stun-turn): crie um app e
+// cole aqui o nome do app e a chave da API (ou passe na URL, nos dois lados:
+// ?metered=NOME&meteredkey=CHAVE). A chave só serve para pedir credenciais TURN.
+export const TURN_CONFIG = { meteredApp: '', meteredKey: '' };
+let extraIce = [];
+
+// Busca as credenciais TURN do Metered antes de abrir a conexão (até 4 s).
+export async function prepareIceServers(search = globalThis.location?.search || '') {
+  const params = new URLSearchParams(search);
+  const app = params.get('metered') || TURN_CONFIG.meteredApp;
+  const key = params.get('meteredkey') || TURN_CONFIG.meteredKey;
+  if (!app || !key || typeof fetch !== 'function') return extraIce;
+  try {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = setTimeout(() => controller?.abort(), 4000);
+    const response = await fetch(`https://${app}.metered.live/api/v1/turn/credentials?apiKey=${encodeURIComponent(key)}`, { signal: controller?.signal });
+    clearTimeout(timer);
+    const servers = await response.json();
+    if (Array.isArray(servers) && servers.length) extraIce = servers;
+  } catch {
+    // Sem o Metered: segue com os servidores públicos.
+  }
+  return extraIce;
+}
+
 export function iceServersFromUrl(search = globalThis.location?.search || '') {
   const params = new URLSearchParams(search);
   const servers = [
+    ...extraIce,
     { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
     { urls: 'stun:stun.cloudflare.com:3478' },
     // TURN público do próprio PeerJS (gratuito, sem garantia de estar no ar).
@@ -108,6 +135,12 @@ export function iceServersFromUrl(search = globalThis.location?.search || '') {
       urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'],
       username: 'peerjs',
       credential: 'peerjsp',
+    },
+    // Open Relay (Metered), público, pelas portas 80/443 (TCP e TLS).
+    {
+      urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443?transport=tcp', 'turns:openrelay.metered.ca:443?transport=tcp'],
+      username: 'openrelayproject',
+      credential: 'openrelayproject',
     },
   ];
   const turn = params.get('turn');
@@ -155,6 +188,7 @@ const RELAY_HELLO_MS = 2500;
 const RELAY_PING_MS = 3000;
 const RELAY_SILENCE_MS = 15000;
 const RELAY_TYPE = 'CANDIDATE';
+const RELAY_BATCH_MS = 200;
 
 function networkMode() {
   const value = new URLSearchParams(location.search).get('rede');
@@ -177,7 +211,7 @@ function base64ToBytes(text) {
   return bytes;
 }
 
-// Voz pelo plano B: o microfone é gravado em pedaços de 250 ms (Opus) e o
+// Voz pelo plano B: o microfone é gravado em pedaços de 500 ms (Opus) e o
 // outro lado toca em sequência com MediaSource. Atraso de ~0,5–1 s.
 function relayVoice(audio, events) {
   let recorder = null;
@@ -228,7 +262,7 @@ function relayVoice(audio, events) {
         if (!event.data?.size || !recorder) return;
         send({ mime, seq: seq++, chunk: await blobToBase64(event.data) });
       };
-      recorder.start(250);
+      recorder.start(500);
       return true;
     },
     stop() {
@@ -348,6 +382,23 @@ function peerLink(link, events) {
     peer.socket?.send({ type: RELAY_TYPE, dst: relayPeer, payload: { qbRelay: kind, data } });
   }
 
+  // Pelo servidor, poucas mensagens por segundo: as do jogo vão juntas a cada
+  // RELAY_BATCH_MS, e de posição (pos/op) só a mais nova. Muitas mensagens
+  // pequenas seguidas fazem o servidor público derrubar a conexão.
+  let batch = [];
+  let batchTimer = null;
+  function relayQueue(payload) {
+    if (payload && (payload.t === 'pos' || payload.t === 'op')) batch = batch.filter((item) => item.t !== payload.t);
+    batch.push(payload);
+    if (batchTimer) return;
+    batchTimer = window.setTimeout(() => {
+      batchTimer = null;
+      const items = batch;
+      batch = [];
+      if (items.length) relaySend('batch', items);
+    }, RELAY_BATCH_MS);
+  }
+
   function startRelay(other) {
     // Novo explorador (página recarregada = outro id) também conta como conexão nova.
     const fresh = !link.relay || !link.connected || relayPeer !== other;
@@ -425,6 +476,7 @@ function peerLink(link, events) {
     }
     if (!link.relay) return;
     if (kind === 'data') events.emit('message', message.payload.data);
+    else if (kind === 'batch') (message.payload.data || []).forEach((item) => events.emit('message', item));
     else if (kind === 'voice') voice.receive(message.payload.data || {});
     else if (kind === 'bye' && link.connected) {
       link.connected = false;
@@ -568,13 +620,43 @@ function peerLink(link, events) {
     const type = error?.type || String(error);
     if (type === 'unavailable-id') events.emit('error', 'código de sala em uso');
     else if (type === 'peer-unavailable') fail('sala não encontrada: confira o código e se o console do operador continua aberto');
-    else if (type === 'network' || type === 'server-error' || type === 'socket-error') fail('sem contato com o servidor de pareamento (internet ou rede bloqueando)');
+    else if (type === 'network' || type === 'server-error' || type === 'socket-error' || type === 'socket-closed') {
+      // Já tinha falado com o servidor: a conexão caiu no meio. Reconecta e
+      // continua tentando (o tempo limite do explorador ainda vale).
+      if (everOpen && !peer.destroyed) {
+        if (!link.connected) events.emit('status', 'A CONEXÃO COM O SERVIDOR DE PAREAMENTO CAIU — reconectando...');
+        scheduleReconnect();
+      } else {
+        fail('sem contato com o servidor de pareamento (a rede bloqueou o servidor do PeerJS)');
+      }
+    }
     else events.emit('error', type);
   });
-  peer.on('disconnected', () => peer.reconnect?.());
+  let everOpen = false;
+  let reconnectTimer = null;
+  let reconnectDelay = 1000;
+  function scheduleReconnect() {
+    if (reconnectTimer || peer.destroyed) return;
+    reconnectTimer = window.setTimeout(() => {
+      reconnectTimer = null;
+      if (peer.destroyed || !peer.disconnected) return;
+      try {
+        peer.reconnect();
+      } catch {
+        // tenta de novo abaixo
+      }
+      reconnectDelay = Math.min(8000, reconnectDelay * 2);
+      if (peer.disconnected) scheduleReconnect();
+    }, reconnectDelay);
+  }
+  peer.on('open', () => {
+    everOpen = true;
+    reconnectDelay = 1000;
+  });
+  peer.on('disconnected', () => scheduleReconnect());
 
   link.send = (payload) => {
-    if (link.relay) relaySend('data', payload);
+    if (link.relay) relayQueue(payload);
     else if (connection?.open) connection.send(payload);
   };
   // O explorador liga para o operador (o operador atende em peer.on('call')).
@@ -595,6 +677,8 @@ function peerLink(link, events) {
   };
   link.close = () => {
     window.clearTimeout(timeout);
+    window.clearTimeout(reconnectTimer);
+    window.clearTimeout(batchTimer);
     window.clearInterval(relayHello);
     window.clearInterval(relayPing);
     if (link.relay) relaySend('bye');

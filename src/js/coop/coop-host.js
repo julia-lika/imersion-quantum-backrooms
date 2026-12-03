@@ -5,7 +5,7 @@
 // (operator-lobby.js) lê o estado daqui.
 import { COOP, createCoopWorld } from './coop-world.js?v=20261202-duo2';
 import { createAgent, seededRandom } from './coop-rl.js?v=20261202-duo2';
-import { createCoopLink, randomRoomCode, requestMicrophone } from './coop-net.js?v=20261203-relay3';
+import { createCoopLink, prepareIceServers, randomRoomCode, requestMicrophone } from './coop-net.js?v=20261203-relay4';
 
 const TICK_MS = 200;
 const OP_POS_MS = 200;
@@ -315,7 +315,7 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
     record('operator-device', { vr });
   };
 
-  host.mic = await requestMicrophone();
+  [host.mic] = await Promise.all([requestMicrophone(), prepareIceServers()]);
   if (host.mic) host.voice = 'MICROFONE PRONTO';
   record('session-start', { seed, code, rlFromPrevious: host.study.rlFromPrevious });
   openRoom(code);
