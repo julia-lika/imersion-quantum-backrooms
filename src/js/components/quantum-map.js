@@ -23,9 +23,11 @@ AFRAME.registerComponent('quantum-map', {
     this.onItemConsumed = ({ detail }) => {
       this.consumed.add(detail.id);
       this.scheduleLobbyRespawn(detail.id);
+      this.reportItems();
     };
     this.el.sceneEl.addEventListener('qps-collected', this.onItemConsumed);
     this.el.sceneEl.addEventListener('almond-water-drunk', this.onItemConsumed);
+    this.el.sceneEl.addEventListener('repellent-collected', this.onItemConsumed);
     this.onGeneratorReady = () => this.renderMap();
     window.addEventListener('quantum-generator-ready', this.onGeneratorReady);
     this.renderMap();
@@ -37,6 +39,7 @@ AFRAME.registerComponent('quantum-map', {
     window.removeEventListener('quantum-generator-ready', this.onGeneratorReady);
     this.el.sceneEl.removeEventListener('qps-collected', this.onItemConsumed);
     this.el.sceneEl.removeEventListener('almond-water-drunk', this.onItemConsumed);
+    this.el.sceneEl.removeEventListener('repellent-collected', this.onItemConsumed);
     this.clearRespawnTimers();
   },
 
@@ -162,6 +165,7 @@ AFRAME.registerComponent('quantum-map', {
 
     if (lobby) this.addLobbyItems(origin, cellSize);
     else this.addItems(map, origin, cellSize);
+    this.reportItems();
     this.el.setAttribute('data-map-state', map.state);
     window.quantumMapStats = {
       renders: (window.quantumMapStats?.renders ?? 0) + 1,
@@ -410,8 +414,21 @@ AFRAME.registerComponent('quantum-map', {
       item.setAttribute('position', `${origin + cell.x * cellSize} ${y} ${origin + cell.z * cellSize}`);
       item.dataset.item = type;
       item.dataset.itemId = id;
+      item.dataset.cellX = cell.x;
+      item.dataset.cellZ = cell.z;
       this.el.appendChild(item);
     });
+  },
+
+  // Duo: o explorador conta ao operador onde estão as garrafas e o repelente
+  // deste andar (o operador mostra no mapa dele). No lobby manda lista vazia.
+  reportItems() {
+    const coop = window.quantumCoop;
+    if (!coop?.active || coop.role !== 'explorer' || typeof coop.send !== 'function') return;
+    const items = this.data.floor === 0 ? [] : [...this.el.querySelectorAll('[data-item][data-cell-x]')]
+      .filter((el) => !el.dataset.consumed && !this.consumed.has(el.dataset.itemId))
+      .map((el) => ({ type: el.dataset.item, x: Number(el.dataset.cellX), z: Number(el.dataset.cellZ) }));
+    coop.send({ t: 'items', items });
   },
 
   // Lobby: os três equipamentos (cada um na mesa da sua estação; ficam com o

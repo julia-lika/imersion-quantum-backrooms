@@ -125,6 +125,8 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
   }
 
   function sendFloor(reason) {
+    // Andar novo: o explorador manda as garrafas e o repelente de novo.
+    host.items = [];
     host.lastSentVersion = world.state.version;
     send({ t: 'floor', reason, ...world.snapshot() });
   }
@@ -217,6 +219,11 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
         host.explorerMuted = Boolean(message.muted);
         record('mute', { who: 'explorer', muted: host.explorerMuted });
         log(host.explorerMuted ? 'O explorador mutou o microfone' : 'O explorador abriu o microfone');
+        break;
+      case 'items':
+        host.items = Array.isArray(message.items)
+          ? message.items.filter((item) => Number.isFinite(item?.x) && Number.isFinite(item?.z)).slice(0, 12)
+          : [];
         break;
       case 'repellent':
         if (!host.repellent) {

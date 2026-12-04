@@ -3,8 +3,8 @@
 // do explorador, a IA e a sala; a VARREDURA é um botão no fundo do salão: é
 // preciso correr até lá para apertar (E, clique ou encostar a mão no VR).
 // A lógica de rede e do mundo fica em coop-host.js.
-import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=20261203-hud1';
-import { drawOperatorMap } from './operator-map.js?v=20261202-duo1';
+import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=20261204-rep1';
+import { drawOperatorMap } from './operator-map.js?v=20261204-rep1';
 import { normalizeRoomCode } from './coop-net.js?v=20261203-relay4';
 import { COOP } from './coop-world.js?v=20261203-hud1';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261203-hazmat1';
@@ -557,7 +557,7 @@ AFRAME.registerComponent('operator-lobby', {
     ctx.fillStyle = '#050504';
     ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
     const mapSize = 760;
-    drawOperatorMap(ctx, state, { x: 20, y: 20, size: mapSize }, now);
+    drawOperatorMap(ctx, state, { x: 20, y: 20, size: mapSize, items: host.items || [] }, now);
     // Sem o QPS conectado no computador, o telão fica em estática.
     const linked = Boolean(window.quantumPlayer?.qpsLinked);
     if (!linked) {
@@ -636,6 +636,9 @@ AFRAME.registerComponent('operator-lobby', {
     }
     if (state.kind === 'lobby') alerts.push({ color: '#d8bc75', text: 'Ele está no lobby, se preparando' });
     if (state.kind === 'arrival') alerts.push({ color: '#39ff88', text: 'Ele chegou à sua sala!' });
+    if ((host.items || []).some((item) => item.type === 'repellent')) {
+      alerts.push({ color: '#ff9628', text: 'Repelente no mapa (laranja): guie ele até lá' });
+    }
     ctx.font = 'bold 25px "Courier New", monospace';
     alerts.slice(0, 3).forEach((alert) => {
       const blink = Math.floor(now / 350) % 2 === 0;
@@ -799,7 +802,7 @@ function drawExplorerQps(canvas) {
   const state = host?.world?.state;
   ctx.fillText(state ? phaseName(state.floor).toUpperCase() : 'SEM SALA', pad, pad + 36);
   const size = width - pad * 2;
-  if (state) drawOperatorMap(ctx, state, { x: pad, y: pad + 72, size }, performance.now());
+  if (state) drawOperatorMap(ctx, state, { x: pad, y: pad + 72, size, items: host.items || [] }, performance.now());
   if (window.coopCorridorThreat) drawInterference(ctx, pad, pad + 72, size, size);
   ctx.textBaseline = 'alphabetic';
   if (!host?.playing()) {
@@ -813,7 +816,7 @@ function drawExplorerQps(canvas) {
   }
   ctx.fillStyle = 'rgba(57, 255, 136, 0.7)';
   ctx.font = '18px "Courier New", monospace';
-  ctx.fillText('violeta = parede em superposição (%)', pad, height - pad);
+  ctx.fillText('azul = água · laranja = repelente', pad, height - pad);
 }
 
 // Interferência: o partygoer parado na porta aberta do corredor. O mapa

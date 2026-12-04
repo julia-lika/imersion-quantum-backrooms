@@ -1,7 +1,7 @@
 // Desenho do mapa do operador (modo duo): o andar inteiro, a porta, o
 // explorador com o cone de visão, a entidade por perto e as jogadas da IA.
 // Usado pelo monitor do lobby (operator-lobby.js).
-export function drawOperatorMap(ctx, state, { x: ox = 0, y: oy = 0, size: sizePx }, now = performance.now()) {
+export function drawOperatorMap(ctx, state, { x: ox = 0, y: oy = 0, size: sizePx, items = [] }, now = performance.now()) {
   const size = state.size;
   const cell = sizePx / size;
   const px = (x) => x * cell + cell / 2;
@@ -100,6 +100,30 @@ export function drawOperatorMap(ctx, state, { x: ox = 0, y: oy = 0, size: sizePx
     ctx.fill();
     ctx.stroke();
     ctx.setLineDash([]);
+  });
+
+  // Itens do andar: Água de Amêndoa em azul (como no QPS do explorador) e o
+  // REPELENTE DE SORRISOS em laranja, maior e pulsando.
+  items.forEach((item) => {
+    const cx = px(item.x);
+    const cz = px(item.z);
+    if (item.type === 'repellent') {
+      const pulse = 0.5 + 0.5 * Math.sin(now / 220);
+      ctx.strokeStyle = `rgba(255, 150, 40, ${0.35 + 0.5 * pulse})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cz, cell * (0.45 + 0.2 * pulse), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#ff9628';
+      ctx.beginPath();
+      ctx.arc(cx, cz, cell * 0.34, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (item.type === 'almond-water') {
+      ctx.fillStyle = 'rgb(70, 130, 255)';
+      ctx.beginPath();
+      ctx.arc(cx, cz, cell * 0.28, 0, Math.PI * 2);
+      ctx.fill();
+    }
   });
 
   const explorer = state.explorer;
