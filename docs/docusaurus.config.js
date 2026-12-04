@@ -3,7 +3,7 @@ import {themes as prismThemes} from 'prism-react-renderer';
 
 // Endereço público do site. Localmente roda em http://localhost:3000/.
 // No deploy, defina DOCS_URL (ex.: https://julia-lika.github.io) e
-// DOCS_BASE_URL (ex.: /imersion-quantum-backrooms/docs/).
+// DOCS_BASE_URL (ex.: /monachopsis/docs/).
 const url = process.env.DOCS_URL || 'http://localhost:3000';
 const baseUrl = process.env.DOCS_BASE_URL || '/';
 

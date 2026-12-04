@@ -1,20 +1,24 @@
-# Quantum Backrooms
+# Monachopsis
 
-Protótipo em A-Frame servido por Caddy com HTTPS local e geração de níveis
-orientada por medições quânticas.
+Horror liminal em WebXR, sozinho ou em dupla: um explora no VR, o outro guia do PC.
+Os labirintos nascem de medições num computador quântico da IBM, e uma IA aprende
+a te encurralar. Você nunca está onde deveria estar.
 
 ## Proposta e entrega
 
-Quantum Backrooms VR é um jogo de horror em realidade virtual, feito com A-Frame
-e WebXR para o navegador do Meta Quest, em que cada andar dos Backrooms é gerado
-a partir de medições de um circuito quântico.
+Monachopsis (antes Quantum Backrooms VR) é um jogo de horror liminal feito com
+A-Frame e WebXR. No modo solo, você atravessa a campanha de 10 andares. No modo
+duo, assimétrico, o explorador anda pelo labirinto no Meta Quest e o operador o
+guia do PC, os dois conectados por WebRTC. Os labirintos são gerados a partir de
+medições reais num computador quântico da IBM, e a IA do duo aprende com
+Q-learning onde fechar o caminho.
 
-As entregas de cada semana, incluindo a ficha de projeto e a apresentação, estão
-na documentação: https://julia-lika.github.io/imersion-quantum-backrooms/docs/semanas/
+As entregas de cada semana, incluindo a ficha de projeto e as apresentações, estão
+na documentação: https://julia-lika.github.io/monachopsis/docs/semanas/
 
-- Semana 1, apresentação: https://julia-lika.github.io/imersion-quantum-backrooms/docs/semanas/semana-1/
-- Semana 1, ficha de projeto: https://julia-lika.github.io/imersion-quantum-backrooms/docs/semanas/semana-1/ficha-de-projeto/
-- Plano de 5 semanas: https://julia-lika.github.io/imersion-quantum-backrooms/docs/semanas/plano/ (as checklists ficam em `docs/semanas/`)
+- Semana 1, apresentação e ficha de projeto: https://julia-lika.github.io/monachopsis/docs/semanas/semana-1/
+- Semana 2, parte quântica e ambientação: https://julia-lika.github.io/monachopsis/docs/semanas/semana-2/
+- Semana 3, modo duo, sons e assets: https://julia-lika.github.io/monachopsis/docs/semanas/semana-3/
 
 O código da documentação fica em [`docs/`](docs/).
 

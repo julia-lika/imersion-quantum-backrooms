@@ -4,13 +4,14 @@ import styles from './index.module.css';
 
 export default function Home() {
   return (
-    <Layout description="Entregas semanais e devlog do Quantum Backrooms VR">
+    <Layout description="Entregas semanais e devlog do Monachopsis">
       <header className={styles.hero}>
         <div className="container">
-          <h1 className={styles.title}>Quantum Backrooms VR</h1>
+          <h1 className={styles.title}>Monachopsis</h1>
           <p className={styles.subtitle}>
-            Um jogo de horror em WebXR cujos andares nascem de medições quânticas.
-            O mundo só decide o que é quando você o mede.
+            Horror liminal em WebXR, sozinho ou em dupla: um explora no VR, o outro guia do PC.
+            Os labirintos nascem de medições num computador quântico da IBM, e uma IA aprende a te encurralar.
+            Você nunca está onde deveria estar.
           </p>
           <div className={styles.buttons}>
             <Link className="button button--primary button--lg" to="/semanas">
