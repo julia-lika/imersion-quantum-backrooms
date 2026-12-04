@@ -15,10 +15,13 @@ const MENU_FOLLOW_ANGLE = THREE.MathUtils.degToRad(55);
 const CANVAS_W = 1056;
 const CANVAS_H = 800;
 const KEYS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-const GREEN = '#39ff88';
-const GREEN_DIM = 'rgba(57, 255, 136, 0.45)';
-const GREEN_FAINT = 'rgba(57, 255, 136, 0.12)';
+// Paleta dreamcore, a mesma da tela inicial em HTML: pastel desbotado e tinta lilás.
+const ACCENT = '#c79be0';
+const INK = '#4e3f5c';
+const INK_SOFT = 'rgba(78, 63, 92, 0.62)';
+const INK_FAINT = 'rgba(78, 63, 92, 0.18)';
 const MONO = '"Courier New", ui-monospace, monospace';
+const SERIF = 'Georgia, "Times New Roman", serif';
 // Toque: a palma a menos de POKE_DEPTH do painel (na frente) aperta; precisa se
 // afastar POKE_RELEASE antes de apertar de novo.
 const POKE_DEPTH = 0.035;
@@ -81,14 +84,14 @@ AFRAME.registerComponent('vr-start-menu', {
     ['left', 'right'].forEach((side) => {
       const geometry = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]);
       const line = new THREE.Line(geometry, new THREE.LineBasicMaterial({
-        color: GREEN, transparent: true, opacity: 0.7, depthTest: false, fog: false, toneMapped: false,
+        color: ACCENT, transparent: true, opacity: 0.7, depthTest: false, fog: false, toneMapped: false,
       }));
       line.renderOrder = 951;
       line.frustumCulled = false;
       line.visible = false;
       const dot = new THREE.Mesh(
         new THREE.CircleGeometry(0.008, 16),
-        new THREE.MeshBasicMaterial({ color: GREEN, depthTest: false, fog: false, toneMapped: false })
+        new THREE.MeshBasicMaterial({ color: ACCENT, depthTest: false, fog: false, toneMapped: false })
       );
       dot.renderOrder = 952;
       dot.visible = false;
@@ -139,7 +142,7 @@ AFRAME.registerComponent('vr-start-menu', {
 
   press(button) {
     if (button.disabled) return;
-    this.el.sceneEl.emit('screen-effect', { type: 'flash', color: GREEN, duration: 160, peak: 0.12 });
+    this.el.sceneEl.emit('screen-effect', { type: 'flash', color: ACCENT, duration: 160, peak: 0.12 });
     button.action();
     this.signature = '';
   },
@@ -222,22 +225,33 @@ AFRAME.registerComponent('vr-start-menu', {
     const H = CANVAS_H;
     ctx.clearRect(0, 0, W, H);
 
-    roundRect(ctx, 6, 6, W - 12, H - 12, 26);
-    ctx.fillStyle = 'rgba(4, 10, 6, 0.94)';
+    roundRect(ctx, 6, 6, W - 12, H - 12, 34);
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#f8dfe8');
+    sky.addColorStop(0.45, '#e6dbf3');
+    sky.addColorStop(1, '#d3e6ef');
+    ctx.fillStyle = sky;
     ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = GREEN_DIM;
+    const glow = ctx.createRadialGradient(W / 2, 90, 10, W / 2, 90, 420);
+    glow.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+    glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = glow;
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
     ctx.stroke();
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.shadowColor = GREEN;
-    ctx.fillStyle = GREEN;
-    ctx.shadowBlur = 14;
-    ctx.font = `bold 62px ${MONO}`;
-    ctx.fillText('MONACHOPSIS', W / 2, 92);
+    ctx.shadowColor = '#ffffff';
+    ctx.fillStyle = INK;
+    ctx.shadowBlur = 22;
+    ctx.font = `italic 68px ${SERIF}`;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '14px';
+    ctx.fillText('monachopsis', W / 2, 92);
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
     ctx.shadowBlur = 0;
-    ctx.fillStyle = GREEN_DIM;
+    ctx.fillStyle = INK_SOFT;
     ctx.font = `24px ${MONO}`;
     ctx.fillText(this.page === 'main' ? 'MAPA DO MODO SOLO:' : 'MODO COOPERATIVO — EXPLORADOR', W / 2, 146);
 
@@ -248,10 +262,10 @@ AFRAME.registerComponent('vr-start-menu', {
       for (let index = 0; index < 4; index += 1) {
         const x = W / 2 - 2 * 86 + index * 86 + 8;
         roundRect(ctx, x, 208, 70, 70, 8);
-        ctx.strokeStyle = index === code.length ? GREEN : GREEN_DIM;
+        ctx.strokeStyle = index === code.length ? INK : INK_SOFT;
         ctx.lineWidth = 2;
         ctx.stroke();
-        ctx.fillStyle = GREEN;
+        ctx.fillStyle = INK;
         ctx.font = `bold 46px ${MONO}`;
         ctx.fillText(code[index] || '', x + 35, 245);
       }
@@ -261,25 +275,25 @@ AFRAME.registerComponent('vr-start-menu', {
       const hovered = this.hover.left === button || this.hover.right === button;
       roundRect(ctx, button.x, button.y, button.w, button.h, button.key ? 8 : 12);
       ctx.fillStyle = hovered && !button.disabled
-        ? 'rgba(57, 255, 136, 0.32)'
-        : (button.primary && !button.disabled ? 'rgba(57, 255, 136, 0.14)' : 'rgba(57, 255, 136, 0.05)');
+        ? 'rgba(255, 255, 255, 0.92)'
+        : (button.primary && !button.disabled ? 'rgba(232, 205, 236, 0.85)' : 'rgba(255, 255, 255, 0.42)');
       ctx.fill();
       ctx.lineWidth = hovered ? 4 : 2;
-      ctx.strokeStyle = button.disabled ? GREEN_FAINT : (hovered ? GREEN : GREEN_DIM);
+      ctx.strokeStyle = button.disabled ? INK_FAINT : (hovered ? ACCENT : 'rgba(255, 255, 255, 0.95)');
       ctx.stroke();
-      ctx.fillStyle = button.disabled ? GREEN_DIM : GREEN;
+      ctx.fillStyle = button.disabled ? INK_SOFT : INK;
       ctx.font = `bold ${button.key ? 38 : (button.small ? 28 : 32)}px ${MONO}`;
       ctx.fillText(button.label, button.x + button.w / 2, button.y + button.h / 2 + 2);
     });
 
     ctx.font = `20px ${MONO}`;
-    ctx.fillStyle = GREEN_DIM;
+    ctx.fillStyle = INK_SOFT;
     if (this.page === 'coop') {
       // Status inteiro, em até 3 linhas (antes cortava no meio e parecia travado).
       const status = $('coop-status')?.textContent || '';
       const failed = /^ERRO|FALHOU/.test(status);
       ctx.font = `bold 22px ${MONO}`;
-      ctx.fillStyle = failed ? '#ff6b6b' : GREEN;
+      ctx.fillStyle = failed ? '#b8456a' : INK;
       const words = status.split(/\s+/);
       const lines = [];
       let line = '';
@@ -295,12 +309,12 @@ AFRAME.registerComponent('vr-start-menu', {
       if (lines.length > 3) shown[2] = `${shown[2].slice(0, -3)}...`;
       shown.forEach((text, index) => ctx.fillText(text, W / 2, 668 + index * 26));
       ctx.font = `18px ${MONO}`;
-      ctx.fillStyle = GREEN_DIM;
+      ctx.fillStyle = INK_SOFT;
       ctx.fillText($('coop-voice')?.textContent || '', W / 2, 668 + shown.length * 26 + 4);
       ctx.font = `20px ${MONO}`;
     }
     ctx.font = `18px ${MONO}`;
-    ctx.fillStyle = GREEN_DIM;
+    ctx.fillStyle = INK_SOFT;
     ctx.fillText('APONTE E APERTE O GATILHO OU FAÇA A PINÇA — OU ENCOSTE A MÃO NO BOTÃO', W / 2, H - 22);
 
     this.texture.needsUpdate = true;
