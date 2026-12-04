@@ -3,7 +3,8 @@
 // manda a posição 10 vezes por segundo e aplica o que o operador decide.
 import { createCoopLink, normalizeRoomCode, prepareIceServers, requestMicrophone } from './coop-net.js?v=20261203-relay4';
 import { SeamlessLoop } from '../seamless-loop.js?v=20261203-pg2';
-import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261203-hazmat1';
+import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
+import './repellent-spray.js?v=20261204-spray1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261202-lobby1';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
@@ -130,17 +131,24 @@ function tidyLobby() {
 
 // Sala do operador: o explorador vê o mesmo lobby que ele (telão, totem,
 // microfone, a porta de ferro e o corredor), sem usar o que é do operador.
+let finaleWarm = false;
 function updateOperatorRoom() {
   const coop = window.quantumCoop;
   // Só no navegador do explorador (no do operador essas peças são dele).
   if (!coop?.active || coop.role !== 'explorer') return;
   const inRoom = Boolean(coop.kind === 'arrival' && window.quantumPlayer?.floor === 0);
-  ['operator-lobby', 'operator-corridor'].forEach((id) => {
+  // Na última fase, já baixa os partygoers do final (o modelo é grande): ao
+  // chegar ao corredor do operador eles aparecem na hora.
+  if (!finaleWarm && coop.kind === 'phase' && coop.phase >= (coop.floor?.phases ?? 5)) {
+    finaleWarm = true;
+    fetch('assets/models/partygoer.glb').catch(() => {});
+  }
+  ['operator-lobby', 'operator-corridor', 'repellent-spray'].forEach((id) => {
     const el = $(id);
     if (inRoom && !el) {
       const entity = document.createElement('a-entity');
       entity.id = id;
-      entity.setAttribute(id, 'guest: true');
+      entity.setAttribute(id, id === 'repellent-spray' ? '' : 'guest: true');
       scene().appendChild(entity);
     } else if (!inRoom && el) {
       el.parentNode.removeChild(el);

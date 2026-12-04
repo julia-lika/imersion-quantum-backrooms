@@ -220,6 +220,13 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
         record('mute', { who: 'explorer', muted: host.explorerMuted });
         log(host.explorerMuted ? 'O explorador mutou o microfone' : 'O explorador abriu o microfone');
         break;
+      case 'spray':
+        if (!host.sprayed && world.state.kind === 'arrival') {
+          host.sprayed = true;
+          record('spray', {});
+          log('O explorador borrifou o repelente: os partygoers fugiram!');
+        }
+        break;
       case 'items':
         host.items = Array.isArray(message.items)
           ? message.items.filter((item) => Number.isFinite(item?.x) && Number.isFinite(item?.z)).slice(0, 12)

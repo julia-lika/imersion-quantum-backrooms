@@ -73,7 +73,9 @@ AFRAME.registerComponent('hazmat-avatar', {
     this.walk += ((walking ? 1 : 0) - this.walk) * Math.min(1, dt * 6);
     if (this.mixer) {
       this.action.setEffectiveWeight(this.walk);
-      this.action.timeScale = THREE.MathUtils.clamp(this.speed / 2, 0.45, 1.2);
+      // A animação do arquivo é lenta: acelera com a velocidade (andando
+      // ~1,4x, correndo até ~2,6x) para não parecer câmera lenta.
+      this.action.timeScale = THREE.MathUtils.clamp(0.6 + this.speed * 0.6, 1.2, 2.6);
       this.mixer.update(dt);
     }
     // Parado: braços para baixo (mistura com a caminhada enquanto para).

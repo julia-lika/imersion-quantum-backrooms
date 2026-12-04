@@ -234,9 +234,10 @@ const SOLO_LOBBY_HINT = 'LOBBY DE TREINAMENTO — Pegue os três instrumentos na
 const OPERATOR_HINT = 'VOCÊ É O OPERADOR — Pegue o QPS na mesa e conecte no computador para ver o mapa do explorador no telão.';
 const DUO_LOBBY_HINT = 'SEU LOBBY — Leia a transmissão no computador, pegue o Q-LINK e o Visor Zeta e siga pela porta.';
 const DUO_ARRIVAL_HINT = 'SALA DO OPERADOR — Você chegou! Os partygoers fugiram. O operador está aqui com você.';
+const DUO_FINALE_HINT = 'PARTYGOERS NA PORTA — Mire a lata neles e borrife: F no PC, pinça ou gatilho no VR.';
 const lobbyHint = () => {
   if (operatorMode()) return OPERATOR_HINT;
-  if (coop()) return coop().kind === 'arrival' ? DUO_ARRIVAL_HINT : DUO_LOBBY_HINT;
+  if (coop()) return coop().kind === 'arrival' ? (coop().sprayed ? DUO_ARRIVAL_HINT : DUO_FINALE_HINT) : DUO_LOBBY_HINT;
   return SOLO_LOBBY_HINT;
 };
 
@@ -1302,7 +1303,7 @@ function coopPhaseName(message) {
 }
 
 function coopEnterHint(message) {
-  if (message.kind === 'arrival') return 'SALA DO OPERADOR — Você chegou com o repelente! Procure o operador aqui.';
+  if (message.kind === 'arrival') return DUO_FINALE_HINT;
   if (message.floor === 1) return 'FASE 1 DE 5 — Paredes que tremem podem virar parede ou passagem. Ouça o operador.';
   return `${coopPhaseName(message)} — O labirinto está aprendendo com vocês.`;
 }

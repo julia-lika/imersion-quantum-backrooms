@@ -82,6 +82,9 @@ AFRAME.registerComponent('player-locomotion', {
     this.onWorldUpdated = () => this.escapeSolidCell();
     this.onTeleport = ({ detail }) => {
       this.teleportHead(detail.x, detail.z);
+      // `face`: ponto do mundo para onde o jogador fica virado ao chegar.
+      this.faceTarget = detail.face || null;
+      this.faceTargetAt = performance.now();
       this.requestFacing(3);
     };
 
@@ -242,7 +245,12 @@ AFRAME.registerComponent('player-locomotion', {
 
     const head = tracker.head.world;
     let open = null;
-    if (window.quantumPlayer?.floor === 0) {
+    // O ponto pedido no teleporte vale por alguns segundos (no VR a pose ainda
+    // pode mudar nos primeiros quadros); depois volta ao comportamento normal.
+    if (this.faceTarget && performance.now() - this.faceTargetAt > 4000) this.faceTarget = null;
+    if (this.faceTarget) {
+      open = { x: this.faceTarget.x - head.x, z: this.faceTarget.z - head.z };
+    } else if (window.quantumPlayer?.floor === 0) {
       const target = {
         x: world.origin + LOBBY_WELCOME_CELL.x * world.cellSize,
         z: world.origin + LOBBY_WELCOME_CELL.z * world.cellSize,

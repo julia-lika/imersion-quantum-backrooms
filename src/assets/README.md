@@ -176,11 +176,11 @@ Provided by the project owner (original file names kept as reference):
 - `audio/computer-click.mp3`: "computer mouse click" (universfield, 352734).
   Plays when the lobby computer is clicked, opened with E or touched in VR.
 
-`models/smile-repellent.glb` is "low poly blank spray can" by joaquimbonazza,
-licensed CC BY 4.0. Textures were resized to 512 px with gltf-transform
-(3.6 MB → 0.23 MB). In duo it is the REPELENTE DE SORRISOS found in the last phase.
-Attribution: joaquimbonazza (https://sketchfab.com/joaquimbonazza)
-Source: https://sketchfab.com/3d-models/low-poly-blank-spray-can-1e236a02ccb1463da7e17265351e242f
+`models/smiler-repellent.glb` is the SMILER REPELLENT spray can, built for this
+project from Lika's three.js reference (procedural label with the Smiler face, red
+cap, metal shoulder and nozzle) and exported with GLTFExporter (label at 1024 px,
+~0.18 MB). In duo it is the REPELENTE DE SORRISOS found in the last phase and used
+in the finale. The node `cap` is hidden after the first spray.
 
 `models/hazmat-agent.glb` is "Backrooms Rigged Hazmat" by Loco, licensed CC BY 4.0.
 Textures were resized to 512 px with gltf-transform (3.2 MB → 2.4 MB). In duo it is

@@ -466,8 +466,8 @@ AFRAME.registerComponent('quantum-map', {
       qps: { model: '#chip-qps-model', scale: 4, color: '#44ffcc' },
       qlink: { model: '#relogio-qlink-model', scale: 1.6, color: '#ff9a3c' },
       visor: { model: '#oculos-zeta-model', scale: 1.6, color: '#b46bff' },
-      // Lata de spray: o modelo vem em outra escala; ajusta para ~24 cm.
-      repellent: { model: 'url(assets/models/smile-repellent.glb)', scale: 1, color: '#ff4fd8', size: 0.24 },
+      // Lata do REPELENTE DE SORRISOS (~27 cm).
+      repellent: { model: 'url(assets/models/smiler-repellent.glb)', scale: 1, color: '#ff9628', size: 0.27 },
     }[type];
     const gear = document.createElement('a-entity');
     const model = document.createElement('a-entity');

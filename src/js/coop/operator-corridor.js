@@ -14,6 +14,11 @@
 // chegar à porta aberta, fica parado no vão encarando o operador e o telão perde
 // um pouco do sinal (estática leve por cima do mapa) até a porta ser fechada pelos 10 s.
 // ?corredor=rapido: primeira visita em ~15 s e as seguintes a cada ~30 s (testes).
+//
+// Final do duo: quando o explorador passa da fase 5, ele aparece no corredor,
+// do lado de fora, e um bando de partygoers bloqueia a porta (as luzes do
+// corredor acendem). Ele borrifa o repelente de sorrisos (repellent-spray.js),
+// os partygoers fogem pelo corredor, a porta abre e os dois se encontram.
 import { SeamlessLoop } from '../seamless-loop.js?v=20261203-pg2';
 
 const DOOR_MODEL = 'url(assets/models/operator-doorframe.glb)';
@@ -37,6 +42,11 @@ const POUND_SOUND = 'assets/audio/door-bang-echo.mp3';
 const POUND_TIMES = 3;
 const POUND_GAP_MS = 2600;
 const MONSTER_HEIGHT = 1.95;
+// Bando do final: posições em metros a partir da porta (ao longo do corredor)
+// e deslocamento de través; o explorador nasce mais adiante, de frente para eles.
+const CROWD = [{ along: 0.9, across: -0.3 }, { along: 1.7, across: 0.35 }, { along: 2.5, across: -0.05 }];
+const FINALE_SPAWN_ALONG = 5.5;
+const FLEE_SPEED = 3.4;
 const MONSTER_SPEED = 1.1;
 const CLOSED_TO_LEAVE_MS = 10000;
 const DOOR_HEIGHT = 2.22;
@@ -365,21 +375,33 @@ AFRAME.registerComponent('operator-corridor', {
   },
 
   // Ajusta o modelo para ~1,95 m, com os pés no chão, olhando para +Z.
-  fitMonster() {
-    const mesh = this.monsterBody.getObject3D('mesh');
+  fitMonster(body = this.monsterBody) {
+    const mesh = body.getObject3D('mesh');
     if (!mesh) return;
     mesh.traverse((node) => {
       if (node.isMesh) node.frustumCulled = false;
     });
-    mesh.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(mesh);
+    // Mede com o corpo e a entidade dele na origem (o bando do final já nasce
+    // posicionado e girado) e depois devolve a entidade ao lugar.
+    const holder = body.object3D.parent;
+    const saved = { p: holder.position.clone(), q: holder.quaternion.clone(), s: holder.scale.clone() };
+    holder.position.set(0, 0, 0);
+    holder.quaternion.identity();
+    body.object3D.scale.setScalar(1);
+    body.object3D.position.set(0, 0, 0);
+    body.object3D.rotation.set(0, 0, 0);
+    holder.updateMatrixWorld(true);
+    const parentInverse = holder.parent ? holder.parent.matrixWorld.clone().invert() : new THREE.Matrix4();
+    const box = new THREE.Box3().setFromObject(mesh).applyMatrix4(parentInverse);
+    holder.position.copy(saved.p);
+    holder.quaternion.copy(saved.q);
     const size = box.getSize(new THREE.Vector3());
     const tall = Math.max(size.y, 0.01);
     const scale = MONSTER_HEIGHT / tall;
-    this.monsterBody.object3D.scale.setScalar(scale);
+    body.object3D.scale.setScalar(scale);
     const center = box.getCenter(new THREE.Vector3());
-    this.monsterBody.object3D.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
-    window.coopCorridorMonster = { height: size.y, width: size.x, depth: size.z, scale };
+    body.object3D.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+    if (body === this.monsterBody) window.coopCorridorMonster = { height: size.y, width: size.x, depth: size.z, scale };
   },
 
   scheduleVisit(now = performance.now()) {
@@ -477,10 +499,10 @@ AFRAME.registerComponent('operator-corridor', {
       this.repellentFound = true;
       hint('O EXPLORADOR ACHOU O REPELENTE — Aguente firme até ele chegar.');
     }
-    const repelled = Boolean(host.repellent && host.world?.state?.kind === 'arrival');
+    // Na chegada não há mais visitas: o bando do final (updateFinale) toma conta.
+    const repelled = Boolean(host.world?.state?.kind === 'arrival');
     if (repelled && !this.repelled) {
       this.repelled = true;
-      hint('O EXPLORADOR CHEGOU — Os partygoers fugiram do corredor.');
       if (this.monsterState === 'coming' || this.monsterState === 'door') {
         this.monsterState = 'leaving';
         this.stopApproach();
@@ -750,6 +772,7 @@ AFRAME.registerComponent('operator-corridor', {
     });
 
     const laneZ = (z0 + hallEnd) / 2 + 0.05;
+    this.finaleGeo = { doorX, hallZ: at(corridor.hallZ), farX: at(corridor.fromX), wallZ: corridor.wallZ, doorCell: Math.round(corridor.doorCell) };
     this.lamps.forEach((lamp, index) => {
       lamp.setAttribute('width', 0.9);
       lamp.setAttribute('height', 0.5);
@@ -795,6 +818,7 @@ AFRAME.registerComponent('operator-corridor', {
 
   // A reserva zerou: a porta abre e a luz apaga sozinhas.
   powerOut() {
+    if (this.finaleStarted) return;
     this.doorClosed = false;
     this.lightsOn = false;
     this.applyLights();
@@ -1091,6 +1115,7 @@ AFRAME.registerComponent('operator-corridor', {
     }
 
     if (!this.data.guest) this.updateMonster(now, dt);
+    this.updateFinale(now, dt);
     this.updateAlarm(now);
 
     // Luzes acesas piscam como fluorescentes velhas (e falham quando ele chega).
@@ -1109,6 +1134,97 @@ AFRAME.registerComponent('operator-corridor', {
     }
 
     this.updateHands();
+  },
+
+  // ---------- final do duo ----------
+  finaleState() {
+    if (this.data.guest) return { arrival: window.quantumCoop?.kind === 'arrival', sprayed: Boolean(window.quantumCoop?.sprayed) };
+    const host = window.coopOperator;
+    return { arrival: host?.world?.state?.kind === 'arrival', sprayed: Boolean(host?.sprayed) };
+  },
+
+  buildCrowd() {
+    this.crowd = CROWD.map((spot) => {
+      const el = document.createElement('a-entity');
+      const body = document.createElement('a-entity');
+      body.setAttribute('gltf-model', MONSTER_MODEL);
+      body.addEventListener('model-loaded', () => this.fitMonster(body));
+      el.appendChild(body);
+      el.object3D.visible = false;
+      el.spot = spot;
+      el.body = body;
+      this.el.appendChild(el);
+      return el;
+    });
+  },
+
+  // Centro do bando (mundo), para o spray saber se mirou neles.
+  crowdCenter() {
+    if (!this.crowd || this.crowdState !== 'blocking' || !this.finaleGeo) return null;
+    return { x: this.finaleGeo.doorX + 1.7, z: this.finaleGeo.hallZ };
+  },
+
+  updateFinale(now, dt) {
+    const { arrival, sprayed } = this.finaleState();
+    const geo = this.finaleGeo;
+    if (!arrival || !geo) return;
+    if (!this.crowd) this.buildCrowd();
+    if (!this.finaleStarted) {
+      this.finaleStarted = true;
+      this.crowdState = sprayed ? 'gone' : 'blocking';
+      this.crowd.forEach((el) => {
+        el.object3D.position.set(geo.doorX + el.spot.along, 0, geo.hallZ + el.spot.across);
+        el.object3D.rotation.set(0, Math.PI / 2, 0);
+        el.object3D.visible = !sprayed;
+      });
+      if (!this.data.guest) {
+        // As luzes do corredor acendem (de graça) e a porta abre: o operador
+        // vê o bando e o explorador atrás dele.
+        this.lightsOn = true;
+        this.doorClosed = false;
+        this.applyLights();
+        this.updateLamps();
+        this.sendPower();
+        if (!sprayed) hint('O EXPLORADOR CHEGOU — Ele está no corredor, atrás dos partygoers. Ele vai usar o repelente.');
+      } else if (!sprayed) {
+        // O explorador nasce no corredor, mais adiante, de frente para o bando.
+        window.setTimeout(() => {
+          this.el.sceneEl.emit('player-teleport', {
+            x: geo.doorX + FINALE_SPAWN_ALONG,
+            z: geo.hallZ,
+            face: { x: geo.doorX, z: geo.hallZ },
+          });
+        }, 700);
+      }
+    }
+    if (sprayed && this.crowdState === 'blocking') {
+      this.crowdState = 'fleeing';
+      // O vão da porta vira passagem: dá para entrar na sala (e o operador sair).
+      const maze = window.quantumWorld?.maze;
+      if (maze?.[geo.wallZ]) maze[geo.wallZ][geo.doorCell] = '.';
+      this.crowd.forEach((el) => el.object3D.rotation.set(0, -Math.PI / 2, 0));
+      this.lightGlitchUntil = now + 1200;
+      if (!this.data.guest) {
+        this.doorClosed = false;
+        this.sendPower();
+        hint('OS PARTYGOERS FUGIRAM — A porta está aberta. Vá encontrar o explorador!');
+      }
+    }
+    if (this.crowdState === 'blocking') {
+      this.crowd.forEach((el, index) => {
+        el.body.object3D.rotation.z = Math.sin(now / (300 + index * 70) + index) * 0.04;
+      });
+    } else if (this.crowdState === 'fleeing') {
+      let left = 0;
+      this.crowd.forEach((el, index) => {
+        if (!el.object3D.visible) return;
+        el.object3D.position.x -= FLEE_SPEED * (1 + index * 0.12) * dt;
+        el.body.object3D.rotation.z = Math.sin(now / 90 + index) * 0.08;
+        if (el.object3D.position.x < geo.farX) el.object3D.visible = false;
+        else left += 1;
+      });
+      if (!left) this.crowdState = 'gone';
+    }
   },
 
   updateHands() {
