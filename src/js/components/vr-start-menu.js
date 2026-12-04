@@ -15,11 +15,11 @@ const MENU_FOLLOW_ANGLE = THREE.MathUtils.degToRad(55);
 const CANVAS_W = 1056;
 const CANVAS_H = 800;
 const KEYS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-// Paleta dreamcore, a mesma da tela inicial em HTML: pastel desbotado e tinta lilás.
+// Paleta dreamcore noturna, a mesma da tela inicial em HTML: céu escuro e pastel apagado.
 const ACCENT = '#c79be0';
-const INK = '#4e3f5c';
-const INK_SOFT = 'rgba(78, 63, 92, 0.62)';
-const INK_FAINT = 'rgba(78, 63, 92, 0.18)';
+const INK = '#ece0f6';
+const INK_SOFT = 'rgba(214, 198, 232, 0.62)';
+const INK_FAINT = 'rgba(214, 198, 232, 0.16)';
 const MONO = '"Courier New", ui-monospace, monospace';
 const SERIF = 'Georgia, "Times New Roman", serif';
 // Toque: a palma a menos de POKE_DEPTH do painel (na frente) aperta; precisa se
@@ -227,23 +227,23 @@ AFRAME.registerComponent('vr-start-menu', {
 
     roundRect(ctx, 6, 6, W - 12, H - 12, 34);
     const sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, '#f8dfe8');
-    sky.addColorStop(0.45, '#e6dbf3');
-    sky.addColorStop(1, '#d3e6ef');
+    sky.addColorStop(0, '#0e0b17');
+    sky.addColorStop(0.45, '#1b1430');
+    sky.addColorStop(1, '#16202c');
     ctx.fillStyle = sky;
     ctx.fill();
     const glow = ctx.createRadialGradient(W / 2, 90, 10, W / 2, 90, 420);
-    glow.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
-    glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    glow.addColorStop(0, 'rgba(200, 180, 255, 0.22)');
+    glow.addColorStop(1, 'rgba(200, 180, 255, 0)');
     ctx.fillStyle = glow;
     ctx.fill();
     ctx.lineWidth = 4;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+    ctx.strokeStyle = 'rgba(220, 200, 255, 0.35)';
     ctx.stroke();
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.shadowColor = '#ffffff';
+    ctx.shadowColor = 'rgba(190, 160, 255, 0.8)';
     ctx.fillStyle = INK;
     ctx.shadowBlur = 22;
     ctx.font = `italic 68px ${SERIF}`;
@@ -275,11 +275,11 @@ AFRAME.registerComponent('vr-start-menu', {
       const hovered = this.hover.left === button || this.hover.right === button;
       roundRect(ctx, button.x, button.y, button.w, button.h, button.key ? 8 : 12);
       ctx.fillStyle = hovered && !button.disabled
-        ? 'rgba(255, 255, 255, 0.92)'
-        : (button.primary && !button.disabled ? 'rgba(232, 205, 236, 0.85)' : 'rgba(255, 255, 255, 0.42)');
+        ? 'rgba(199, 155, 224, 0.38)'
+        : (button.primary && !button.disabled ? 'rgba(166, 152, 214, 0.26)' : 'rgba(255, 255, 255, 0.05)');
       ctx.fill();
       ctx.lineWidth = hovered ? 4 : 2;
-      ctx.strokeStyle = button.disabled ? INK_FAINT : (hovered ? ACCENT : 'rgba(255, 255, 255, 0.95)');
+      ctx.strokeStyle = button.disabled ? INK_FAINT : (hovered ? ACCENT : 'rgba(220, 200, 255, 0.35)');
       ctx.stroke();
       ctx.fillStyle = button.disabled ? INK_SOFT : INK;
       ctx.font = `bold ${button.key ? 38 : (button.small ? 28 : 32)}px ${MONO}`;
@@ -293,7 +293,7 @@ AFRAME.registerComponent('vr-start-menu', {
       const status = $('coop-status')?.textContent || '';
       const failed = /^ERRO|FALHOU/.test(status);
       ctx.font = `bold 22px ${MONO}`;
-      ctx.fillStyle = failed ? '#b8456a' : INK;
+      ctx.fillStyle = failed ? '#ff8fb0' : INK;
       const words = status.split(/\s+/);
       const lines = [];
       let line = '';

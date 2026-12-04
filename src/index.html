@@ -19,25 +19,25 @@
         background: #060604;
       }
 
-      /* Menu inicial: dreamcore / liminal. Céu pastel desbotado, névoa,
+      /* Menu inicial: dreamcore / liminal, versão noturna. Céu escuro com lua pálida, névoa,
          uma porta de luz ao fundo, piso xadrez sumindo no horizonte e grão de
          filme. Calmo, vazio e um pouco estranho. */
       #start-screen {
-        --dream-ink: #4e3f5c;
-        --dream-soft: #7a6a86;
-        --dream-faint: #a395ad;
-        --dream-line: rgba(110, 90, 130, 0.28);
-        --dream-glass: rgba(255, 251, 253, 0.52);
-        --dream-pink: #f6c9d8;
-        --dream-lilac: #d7cdf3;
-        --dream-sky: #c9e4ef;
+        --dream-ink: #ece0f6;
+        --dream-soft: #b8a8c9;
+        --dream-faint: #7f7092;
+        --dream-line: rgba(220, 200, 245, 0.22);
+        --dream-glass: rgba(22, 17, 34, 0.58);
+        --dream-pink: #c99ab4;
+        --dream-lilac: #a698d6;
+        --dream-sky: #8db2c6;
         position: fixed;
         inset: 0;
         z-index: 20;
         display: grid;
         place-items: center;
         overflow: hidden;
-        background: linear-gradient(180deg, #f8dfe8 0%, #e6dbf3 38%, #d3e6ef 64%, #efe6dc 100%);
+        background: linear-gradient(180deg, #0c0a14 0%, #191329 40%, #182230 66%, #0b0a10 100%);
         color: var(--dream-ink);
         text-align: center;
         letter-spacing: 0.18em;
@@ -55,7 +55,7 @@
         pointer-events: none;
       }
 
-      /* Sol pálido atrás de tudo. */
+      /* Lua pálida atrás de tudo. */
       .dream-sun {
         left: 50%;
         top: 30%;
@@ -63,7 +63,7 @@
         height: 70vmin;
         transform: translate(-50%, -50%);
         border-radius: 50%;
-        background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(255, 244, 248, 0.5) 30%, transparent 68%);
+        background: radial-gradient(circle, rgba(226, 214, 255, 0.32) 0%, rgba(190, 170, 240, 0.12) 32%, transparent 68%);
         animation: dream-breathe 9s ease-in-out infinite;
         z-index: -5;
       }
@@ -76,11 +76,11 @@
         height: clamp(140px, 19vw, 240px);
         transform: translateX(-50%);
         border-radius: 999px 999px 4px 4px;
-        background: linear-gradient(180deg, #ffffff 0%, #fff6f0 60%, #fde8d8 100%);
+        background: linear-gradient(180deg, #efe8ff 0%, #d9cff2 60%, #c6b4e0 100%);
         box-shadow:
-          0 0 40px 18px rgba(255, 255, 255, 0.85),
-          0 0 140px 60px rgba(255, 228, 238, 0.6);
-        opacity: 0.85;
+          0 0 36px 14px rgba(214, 196, 255, 0.45),
+          0 0 140px 60px rgba(150, 120, 220, 0.25);
+        opacity: 0.7;
         animation: dream-door 13s ease-in-out infinite;
         z-index: -4;
       }
@@ -102,7 +102,7 @@
         transform-origin: 50% 0;
         transform: perspective(420px) rotateX(62deg);
         background:
-          repeating-conic-gradient(rgba(255, 255, 255, 0.75) 0 25%, rgba(196, 180, 220, 0.55) 0 50%) 0 0 / 90px 90px;
+          repeating-conic-gradient(rgba(170, 150, 215, 0.22) 0 25%, rgba(16, 12, 26, 0.55) 0 50%) 0 0 / 90px 90px;
         -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 55%);
         mask-image: linear-gradient(180deg, transparent 0%, #000 55%);
         animation: dream-floor 40s linear infinite;
@@ -113,9 +113,9 @@
       .dream-fog {
         inset: -20%;
         background:
-          radial-gradient(ellipse 40% 22% at 25% 60%, rgba(255, 255, 255, 0.75), transparent 70%),
-          radial-gradient(ellipse 35% 18% at 75% 48%, rgba(255, 250, 252, 0.7), transparent 70%),
-          radial-gradient(ellipse 60% 30% at 50% 85%, rgba(255, 255, 255, 0.8), transparent 72%);
+          radial-gradient(ellipse 40% 22% at 25% 60%, rgba(170, 160, 215, 0.2), transparent 70%),
+          radial-gradient(ellipse 35% 18% at 75% 48%, rgba(190, 170, 220, 0.16), transparent 70%),
+          radial-gradient(ellipse 60% 30% at 50% 85%, rgba(150, 160, 200, 0.22), transparent 72%);
         filter: blur(8px);
         animation: dream-drift 36s ease-in-out infinite alternate;
         z-index: -2;
@@ -131,10 +131,10 @@
       .dream-grain {
         inset: 0;
         background:
-          radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(120, 96, 140, 0.28) 100%),
+          radial-gradient(ellipse at 50% 45%, transparent 50%, rgba(0, 0, 0, 0.65) 100%),
           url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
-        mix-blend-mode: multiply;
-        opacity: 0.32;
+        mix-blend-mode: screen;
+        opacity: 0.16;
         animation: dream-grain 1.2s steps(3) infinite;
         z-index: 1;
       }
@@ -173,25 +173,25 @@
         overflow-y: auto;
         box-sizing: border-box;
         padding: 40px 30px 30px;
-        border: 1px solid rgba(255, 255, 255, 0.85);
+        border: 1px solid rgba(220, 200, 255, 0.22);
         border-radius: 22px;
         background: var(--dream-glass);
         -webkit-backdrop-filter: blur(14px) saturate(1.1);
         backdrop-filter: blur(14px) saturate(1.1);
         box-shadow:
-          0 20px 60px rgba(120, 96, 150, 0.22),
-          inset 0 0 0 1px rgba(255, 255, 255, 0.4),
-          inset 0 0 40px rgba(255, 255, 255, 0.45);
+          0 20px 70px rgba(0, 0, 0, 0.55),
+          0 0 60px rgba(150, 120, 220, 0.12),
+          inset 0 0 40px rgba(190, 170, 255, 0.06);
         scrollbar-width: thin;
-        scrollbar-color: rgba(122, 106, 134, 0.35) transparent;
+        scrollbar-color: rgba(200, 180, 230, 0.3) transparent;
       }
 
       .start-mark {
-        color: #fff;
+        color: #e6dcff;
         font-size: 2.4rem;
         line-height: 1;
         margin-bottom: 22px;
-        text-shadow: 0 0 18px rgba(214, 170, 210, 0.9), 0 0 2px rgba(122, 106, 134, 0.6);
+        text-shadow: 0 0 18px rgba(190, 150, 240, 0.8);
         animation: dream-breathe 7s ease-in-out infinite;
       }
 
@@ -205,9 +205,9 @@
         letter-spacing: 0.24em;
         text-transform: lowercase;
         text-shadow:
-          0 0 18px rgba(255, 255, 255, 0.95),
-          2px 0 0 rgba(246, 168, 196, 0.35),
-          -2px 0 0 rgba(150, 196, 230, 0.35);
+          0 0 22px rgba(190, 160, 255, 0.55),
+          2px 0 0 rgba(246, 168, 196, 0.3),
+          -2px 0 0 rgba(150, 196, 230, 0.3);
         animation: dream-title 11s ease-in-out infinite;
       }
 
@@ -235,20 +235,20 @@
       #start-game {
         margin: 24px 0 12px;
         padding: 14px 48px;
-        border: 1px solid rgba(255, 255, 255, 0.95);
+        border: 1px solid rgba(235, 222, 255, 0.6);
         background: linear-gradient(120deg, var(--dream-pink), var(--dream-lilac) 55%, var(--dream-sky));
-        color: var(--dream-ink);
+        color: #15101f;
         cursor: pointer;
         font: inherit;
         font-weight: bold;
         letter-spacing: 0.2em;
-        box-shadow: 0 0 24px rgba(255, 255, 255, 0.9), 0 6px 20px rgba(150, 120, 180, 0.25);
+        box-shadow: 0 0 26px rgba(180, 150, 240, 0.35), 0 6px 20px rgba(0, 0, 0, 0.4);
       }
 
       #start-game:hover,
       #start-game:focus-visible {
         outline: none;
-        box-shadow: 0 0 36px rgba(255, 255, 255, 1), 0 0 0 2px #fff, 0 8px 26px rgba(150, 120, 180, 0.35);
+        box-shadow: 0 0 40px rgba(200, 170, 255, 0.6), 0 0 0 2px #e6dcff, 0 8px 26px rgba(0, 0, 0, 0.45);
       }
 
       #continue-game {
@@ -256,7 +256,7 @@
         margin: 0 auto 12px;
         padding: 10px 28px;
         border: 1px solid var(--dream-line);
-        background: rgba(255, 255, 255, 0.4);
+        background: rgba(255, 255, 255, 0.05);
         color: var(--dream-ink);
         cursor: pointer;
         font: inherit;
@@ -272,9 +272,9 @@
       #coop-open:hover,
       #coop-open:focus-visible {
         outline: none;
-        border-color: #fff;
-        background: rgba(255, 255, 255, 0.75);
-        box-shadow: 0 0 18px rgba(255, 255, 255, 0.9);
+        border-color: rgba(230, 215, 255, 0.7);
+        background: rgba(200, 180, 255, 0.12);
+        box-shadow: 0 0 18px rgba(180, 150, 240, 0.35);
       }
 
       #map-select {
@@ -295,7 +295,7 @@
         padding: 9px 6px;
         border: 1px solid var(--dream-line);
         border-radius: 14px;
-        background: rgba(255, 255, 255, 0.3);
+        background: rgba(255, 255, 255, 0.04);
         color: var(--dream-soft);
         cursor: pointer;
         font: inherit;
@@ -310,24 +310,24 @@
       }
 
       #map-select button[aria-pressed="true"] {
-        border-color: #fff;
-        background: linear-gradient(160deg, rgba(255, 236, 214, 0.95), rgba(246, 214, 168, 0.75));
-        color: var(--dream-ink);
-        box-shadow: 0 0 16px rgba(255, 236, 200, 0.9);
+        border-color: rgba(246, 214, 168, 0.7);
+        background: rgba(246, 214, 168, 0.14);
+        color: #f6dfb6;
+        box-shadow: 0 0 16px rgba(246, 214, 168, 0.25);
       }
 
       #map-select button[data-map="poolrooms"][aria-pressed="true"] {
-        border-color: #fff;
-        background: linear-gradient(160deg, rgba(222, 248, 250, 0.95), rgba(160, 216, 226, 0.75));
-        color: #2f5560;
-        box-shadow: 0 0 16px rgba(190, 240, 246, 0.9);
+        border-color: rgba(160, 216, 226, 0.7);
+        background: rgba(160, 216, 226, 0.13);
+        color: #cdf2f6;
+        box-shadow: 0 0 16px rgba(160, 216, 226, 0.25);
       }
 
       #coop-open {
         display: block;
         margin: 0 auto 12px;
         padding: 8px 22px;
-        border: 1px dashed rgba(110, 90, 130, 0.4);
+        border: 1px dashed rgba(220, 200, 245, 0.32);
         background: transparent;
         color: var(--dream-soft);
         cursor: pointer;
@@ -339,9 +339,9 @@
       #coop-panel {
         margin: 0 0 14px;
         padding: 14px;
-        border: 1px solid rgba(255, 255, 255, 0.8);
+        border: 1px solid rgba(220, 200, 255, 0.18);
         border-radius: 16px;
-        background: rgba(255, 255, 255, 0.35);
+        background: rgba(255, 255, 255, 0.03);
         text-align: left;
         font-size: 0.62rem;
         line-height: 1.7;
@@ -354,7 +354,7 @@
       }
 
       #coop-panel a {
-        color: #8a5fa8;
+        color: #cfaaf2;
       }
 
       #coop-panel .coop-row {
@@ -366,9 +366,9 @@
       #coop-code {
         width: 7ch;
         padding: 6px 8px;
-        border: 1px solid rgba(255, 255, 255, 0.95);
+        border: 1px solid rgba(220, 200, 255, 0.4);
         border-radius: 10px;
-        background: rgba(255, 255, 255, 0.7);
+        background: rgba(8, 6, 14, 0.6);
         color: var(--dream-ink);
         font: inherit;
         font-size: 1rem;
@@ -385,8 +385,8 @@
         width: 100%;
         margin: 8px 0 10px;
         padding: 10px;
-        border: 1px solid #fff;
-        background: linear-gradient(120deg, rgba(246, 201, 216, 0.7), rgba(215, 205, 243, 0.7));
+        border: 1px solid rgba(220, 200, 255, 0.35);
+        background: linear-gradient(120deg, rgba(201, 154, 180, 0.28), rgba(166, 152, 214, 0.28));
         color: var(--dream-ink);
         cursor: pointer;
         font: inherit;
@@ -401,8 +401,8 @@
 
       #coop-connect {
         flex: 1;
-        border: 1px solid rgba(110, 90, 130, 0.35);
-        background: rgba(255, 255, 255, 0.4);
+        border: 1px solid rgba(220, 200, 245, 0.3);
+        background: rgba(255, 255, 255, 0.05);
         color: var(--dream-ink);
         cursor: pointer;
         font: inherit;
@@ -418,14 +418,14 @@
         width: 100%;
         margin: 10px 0 6px;
         padding: 12px;
-        border: 1px solid #fff;
+        border: 1px solid rgba(235, 222, 255, 0.6);
         background: linear-gradient(120deg, var(--dream-pink), var(--dream-lilac) 55%, var(--dream-sky));
-        color: var(--dream-ink);
+        color: #15101f;
         cursor: pointer;
         font: inherit;
         font-weight: bold;
         letter-spacing: 0.14em;
-        box-shadow: 0 0 20px rgba(255, 255, 255, 0.9);
+        box-shadow: 0 0 22px rgba(180, 150, 240, 0.35);
       }
 
       #coop-enter[hidden],
@@ -437,7 +437,7 @@
         display: block;
         margin: 6px 0 0;
         padding: 6px 12px;
-        border: 1px solid rgba(110, 90, 130, 0.35);
+        border: 1px solid rgba(220, 200, 245, 0.3);
         background: transparent;
         color: var(--dream-soft);
         cursor: pointer;
@@ -864,7 +864,7 @@
     <script src="js/components/wrist-hud.js?v=20261203-hud1"></script>
     <script src="js/components/qps-map.js?v=20261203-keys1"></script>
     <script src="js/components/visor-hud.js?v=20261202-screen1"></script>
-    <script src="js/components/vr-start-menu.js?v=20261204-dream1"></script>
+    <script src="js/components/vr-start-menu.js?v=20261204-night1"></script>
     <script src="js/components/door-proximity.js?v=20261203-fnaf1"></script>
     <script src="js/components/lobby/lobby-furniture.js?v=20261202-duo1"></script>
     <script src="js/components/lobby/lobby-computer.js?v=20261203-hud1"></script>
