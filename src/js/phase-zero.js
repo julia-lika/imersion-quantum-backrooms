@@ -403,7 +403,7 @@ const ENDING_STEPS = [
   { text: 'VOCÊ ESCAPOU DAS BACKROOMS.', color: '#fff4d6', ms: 4000 },
   { text: 'A AGENTE NÃO TEVE A MESMA SORTE.\nELA AINDA ESTÁ LÁ EMBAIXO.\nE A ENTIDADE AGORA SABE O SEU NOME.', color: '#ff5a4f', ms: 5500 },
   {
-    text: 'QUANTUM BACKROOMS\num jogo de Júlia Lika Ishikawa\n\nos andares nasceram de medições reais do ibm_fez\nmodelos 3D: OHR3D, peter.griffin, CrZ, PSX Liminal Kit, Oxygen\ntexturas: Yasu // sons: godbi_3, arcaneaxolotl, moodmode\n\nobrigada por jogar',
+    text: 'MONACHOPSIS\num jogo de Júlia Lika Ishikawa\n\nos andares nasceram de medições reais do ibm_fez\nmodelos 3D: OHR3D, peter.griffin, CrZ, PSX Liminal Kit, Oxygen\ntexturas: Yasu // sons: godbi_3, arcaneaxolotl, moodmode\n\nobrigada por jogar',
     color: '#f4dda1',
     ms: 7500,
     credits: true,
@@ -597,8 +597,8 @@ function drawCircuit() {
 function renderTelemetry() {
   const lobby = game.current.floor === LOBBY_FLOOR;
   elements['hud-floor'].textContent = lobby
-    ? 'QUANTUM BACKROOMS // LOBBY'
-    : `QUANTUM BACKROOMS // ${currentTheme() === 'poolrooms' ? 'POOLROOMS // ' : ''}ANDAR ${String(game.current.floor).padStart(2, '0')}${soloCampaign() && isFinalFloor(game.current.floor) ? ' // ÚLTIMO — A SAÍDA' : ''}`;
+    ? 'MONACHOPSIS // LOBBY'
+    : `MONACHOPSIS // ${currentTheme() === 'poolrooms' ? 'POOLROOMS // ' : ''}ANDAR ${String(game.current.floor).padStart(2, '0')}${soloCampaign() && isFinalFloor(game.current.floor) ? ' // ÚLTIMO — A SAÍDA' : ''}`;
   elements['hud-bits'].textContent = formatBits(game.current.currentBitstring);
   elements['hud-origin'].textContent = floorOrigin();
   drawCircuit();

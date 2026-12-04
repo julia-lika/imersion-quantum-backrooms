@@ -180,7 +180,7 @@ export const QUANTUM_SLIDES = [
     theme: 'yellow',
     title: 'Do gato ao jogo',
     table: [
-      ['Na história', 'No Quantum Backrooms'],
+      ['Na história', 'No Monachopsis'],
       ['Uma moeda girando', 'Um qubit (cada andar tem 12)'],
       ['Mil caixas iguais', 'Os 1024 resultados do circuito, guardados no jogo'],
       ['Abrir a caixa', 'Entrar num andar: o jogo sorteia um desses resultados'],

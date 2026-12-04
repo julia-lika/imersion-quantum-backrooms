@@ -3,7 +3,7 @@
 // ilustrações de moedas e gatos). O conteúdo está em js/content/quantum-slides.js.
 // Desktop: clique nos botões (ou na metade esquerda/direita da tela) ou use [ e ].
 // VR: toque os botões com a mão.
-import { QUANTUM_SLIDES, SLIDE_IMAGES } from '../../content/quantum-slides.js?v=20261202-temple1';
+import { QUANTUM_SLIDES, SLIDE_IMAGES } from '../../content/quantum-slides.js?v=20261204-name1';
 
 const CANVAS = { width: 1600, height: 900 };
 const PAD = 72;
@@ -500,7 +500,7 @@ export function drawSlide(ctx, slide, index, total, time) {
 
   ctx.font = `20px ${FONT}`;
   ctx.fillStyle = theme.muted;
-  ctx.fillText('Quantum Backrooms VR · Lobby de treinamento · [ voltar   ] avançar', PAD, footerY);
+  ctx.fillText('Monachopsis VR · Lobby de treinamento · [ voltar   ] avançar', PAD, footerY);
   ctx.textAlign = 'right';
   ctx.fillText(String(index + 1), width - PAD, footerY);
   ctx.textAlign = 'left';

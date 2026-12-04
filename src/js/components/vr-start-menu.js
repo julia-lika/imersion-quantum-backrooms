@@ -235,7 +235,7 @@ AFRAME.registerComponent('vr-start-menu', {
     ctx.fillStyle = GREEN;
     ctx.shadowBlur = 14;
     ctx.font = `bold 62px ${MONO}`;
-    ctx.fillText('QUANTUM BACKROOMS', W / 2, 92);
+    ctx.fillText('MONACHOPSIS', W / 2, 92);
     ctx.shadowBlur = 0;
     ctx.fillStyle = GREEN_DIM;
     ctx.font = `24px ${MONO}`;
