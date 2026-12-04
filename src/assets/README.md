@@ -188,3 +188,24 @@ the skin of both agents: when the explorer reaches the operator's room, each pla
 sees the other as this hazmat agent (walk animation while moving, arms down when still).
 Attribution: Loco (https://sketchfab.com/Loco420)
 Source: https://sketchfab.com/3d-models/backrooms-rigged-hazmat-64d0069ed0cc420d8b3158ab8a3e6405
+
+## Otimização para o Quest (04/12)
+
+Os modelos foram passados pelo glTF-Transform (dedup, prune, weld) sem mudar
+os nomes dos nós que o código procura. Texturas acima de 1024 px foram
+reduzidas e PNGs sem transparência viraram JPEG:
+
+| Arquivo | Antes | Depois | O que mudou |
+| --- | --- | --- | --- |
+| `partygoer.glb` | 3,5 MB | 1,0 MB | mapa ORM em JPEG |
+| `retro-button.glb` | 3,0 MB | 0,2 MB | texturas 2048 → 1024 em JPEG |
+| `water-monster.glb` | 1,9 MB | 1,4 MB | textura 4096 → 1024 (era ~85 MB na GPU) |
+| `relogio-qlink.glb` | 3,6 MB | 2,4 MB | 96 peças viraram 9 (menos draw calls) |
+| `chip-qps.glb` | 1,7 MB | 1,0 MB | 156 peças viraram 7, malha simplificada |
+| `hazmat-agent.glb` / `dead-hazmat-agent.glb` | 2,4 / 1,9 MB | 1,9 / 1,3 MB | mapas PNG em JPEG |
+
+Personagens escaneados (monstro d'água, agentes, bactéria) não foram
+simplificados: a simplificação abria costuras de UV visíveis.
+
+O carregamento em tempo de execução fica em `js/vr-performance.js` (cache de
+modelos, pré-aquecimento de shaders e texturas e orçamento de luzes).

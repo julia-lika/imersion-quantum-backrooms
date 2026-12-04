@@ -851,6 +851,7 @@
     <script src="js/sfx.js?v=20261203-sanity1"></script>
     <script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
     <script src="https://cdn.jsdelivr.net/gh/c-frame/aframe-extras@7.7.x/dist/aframe-extras.min.js"></script>
+    <script src="js/vr-performance.js?v=20261204-perf1"></script>
     <script type="module" src="js/maze-physics.js?v=20261201-poolmap1"></script>
     <script type="module" src="js/map-generator.js?v=20261203-tut2"></script>
     <script type="module" src="js/quantum-bank.js?v=20261124-13"></script>
@@ -972,7 +973,7 @@
       id="backrooms-scene"
       background="color: #0a0805"
       fog="type: exponential; color: #0a0805; density: 0.085"
-      renderer="colorManagement: true"
+      renderer="colorManagement: true; highRefreshRate: false"
         webxr="referenceSpaceType: local-floor; optionalFeatures: bounded-floor, hand-tracking"
       cursor="rayOrigin: mouse; fuse: false"
       raycaster="objects: .clickable; far: 6"
