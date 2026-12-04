@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monachopsis · Mapa de sons interativo</title>
+<style>
+  :root {
+    --bg: #12100b; --panel: #1c1912; --line: #3a3424; --text: #efe6c8; --muted: #a99f7f;
+    --loop: #4fd1c5; --musica: #b794f4; --ameaca: #f56565; --evento: #ecc94b;
+    --carpet: #5c5230; --wall: #c9b458;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { padding: 18px 20px 6px; }
+  h1 { margin: 0; font-size: 20px; letter-spacing: .02em; }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  .tabs { display: flex; gap: 6px; padding: 12px 20px 0; flex-wrap: wrap; }
+  .tab { background: var(--panel); color: var(--muted); border: 1px solid var(--line); border-bottom: none; padding: 8px 14px; border-radius: 8px 8px 0 0; cursor: pointer; font: inherit; }
+  .tab[aria-selected="true"] { color: var(--text); background: #2a2519; border-color: #5a5034; }
+  .tab small { display: block; font-size: 11px; color: var(--muted); }
+  main { border-top: 1px solid #5a5034; padding: 16px 20px 24px; }
+  .view { display: none; grid-template-columns: minmax(280px, 1fr) minmax(300px, 1.1fr); gap: 18px; }
+  .view.on { display: grid; }
+  @media (max-width: 760px) { .view.on { grid-template-columns: 1fr; } }
+  .stage { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+  .stage svg { width: 100%; height: auto; display: block; }
+  .hot { cursor: pointer; }
+  .hot circle.ring { fill: none; stroke-width: 2; opacity: 0; }
+  .hot.playing circle.ring { animation: pulse 1.1s ease-out infinite; }
+  @keyframes pulse { 0% { r: 12; opacity: .9; } 100% { r: 26; opacity: 0; } }
+  .hot text { font: 700 12px system-ui, sans-serif; fill: #12100b; pointer-events: none; }
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .card { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 8px; padding: 9px 10px; }
+  .card.playing { background: #2a2519; }
+  .num { width: 26px; height: 26px; border-radius: 50%; background: var(--c); color: #12100b; font-weight: 700; display: grid; place-items: center; font-size: 13px; }
+  .card b { display: block; font-size: 14px; }
+  .card span { color: var(--muted); font-size: 12.5px; }
+  .card code { font-size: 11.5px; color: #d8cfae; }
+  button.play { background: transparent; color: var(--text); border: 1px solid #5a5034; border-radius: 6px; padding: 6px 10px; cursor: pointer; font: inherit; font-size: 13px; white-space: nowrap; }
+  button.play:hover { border-color: var(--c); }
+  button.play[disabled] { opacity: .5; cursor: default; }
+  .sim { margin-top: 12px; background: #17140e; border: 1px dashed #5a5034; border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+  .sim h3 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .sim .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .sim input[type=range] { flex: 1; min-width: 140px; accent-color: var(--ameaca); }
+  .meter { height: 8px; background: #2a2519; border-radius: 4px; overflow: hidden; margin-top: 6px; }
+  .meter i { display: block; height: 100%; width: 0; background: var(--ameaca); transition: width .12s; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; padding: 0 20px 18px; font-size: 12.5px; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+  .extra { margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+  .warn { color: var(--muted); font-size: 12px; padding: 0 20px 10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Mapa de sons · o que cada jogador ouve, e onde</h1>
+  <p>Clique num número no mapa ou no botão ▶ para ouvir o som real do jogo, com o mesmo volume usado no código.</p>
+</header>
+
+<div class="tabs" role="tablist">
+  <button class="tab" role="tab" data-view="solo" aria-selected="true">SOLO<small>Campanha, andares 1 a 10</small></button>
+  <button class="tab" role="tab" data-view="explorador" aria-selected="false">DUO · EXPLORADOR<small>No labirinto, sem mapa</small></button>
+  <button class="tab" role="tab" data-view="operador" aria-selected="false">DUO · OPERADOR<small>Na sala, com o corredor atrás</small></button>
+</div>
+
+<main>
+  <!-- SOLO -->
+  <section class="view on" id="view-solo">
+    <div>
+      <div class="stage">
+        <svg viewBox="0 0 400 300" aria-label="Planta de um andar do modo solo">
+          <rect x="0" y="0" width="400" height="300" fill="#2b2616"/>
+          <g fill="var(--carpet)">
+            <rect x="20" y="20" width="360" height="40"/><rect x="20" y="20" width="40" height="260"/>
+            <rect x="20" y="240" width="360" height="40"/><rect x="340" y="20" width="40" height="260"/>
+            <rect x="120" y="60" width="40" height="120"/><rect x="120" y="140" width="160" height="40"/>
+            <rect x="240" y="100" width="100" height="40"/><rect x="200" y="180" width="40" height="60"/>
+          </g>
+          <rect x="350" y="250" width="24" height="24" fill="#e0b400"/>
+          <text x="300" y="296" fill="#e0b400" font-size="10">porta da fase</text>
+          <circle cx="60" cy="40" r="7" fill="#fff"/><text x="72" y="44" fill="#fff" font-size="10">você</text>
+          <g id="solo-entity"><circle cx="140" cy="160" r="8" fill="#000" stroke="var(--ameaca)" stroke-width="2"/><text x="154" y="176" fill="var(--ameaca)" font-size="10">entidade</text></g>
+          <circle cx="140" cy="160" r="55" fill="none" stroke="var(--ameaca)" stroke-dasharray="4 4" opacity=".55"/>
+          <text x="90" y="98" fill="var(--ameaca)" font-size="9" opacity=".8">~7 m</text>
+        </svg>
+      </div>
+      <div class="sim">
+        <h3>Teste: a entidade chegando</h3>
+        <div class="row">
+          <button class="play" id="solo-near-btn" style="--c: var(--ameaca)">▶ Ligar</button>
+          <input type="range" id="solo-dist" min="0" max="8" step="0.1" value="6">
+          <span id="solo-dist-label">6,0 m</span>
+        </div>
+        <div class="meter"><i id="solo-meter"></i></div>
+        <div class="extra">Volume = 0,15 + 0,85·t², com t = 1 − distância/6,5 células. Longe de ~7 m, o grito para.</div>
+      </div>
+    </div>
+    <div class="list" data-list="solo"></div>
+  </section>
+
+  <!-- EXPLORADOR -->
+  <section class="view" id="view-explorador">
+    <div>
+      <div class="stage">
+        <svg viewBox="0 0 400 300" aria-label="Labirinto do explorador no duo">
+          <rect x="0" y="0" width="400" height="300" fill="#2b2616"/>
+          <g fill="var(--carpet)">
+            <rect x="20" y="130" width="360" height="40"/><rect x="80" y="20" width="40" height="260"/>
+            <rect x="240" y="20" width="40" height="260"/><rect x="80" y="20" width="200" height="40"/>
+            <rect x="160" y="240" width="200" height="40"/>
+          </g>
+          <g fill="none" stroke="var(--musica)" stroke-width="3" stroke-dasharray="6 4" opacity=".9">
+            <rect x="170" y="125" width="10" height="50"/><rect x="235" y="200" width="50" height="10"/>
+          </g>
+          <text x="186" y="122" fill="var(--musica)" font-size="9">paredes da IA</text>
+          <rect x="340" y="250" width="24" height="24" fill="#e0b400"/>
+          <circle cx="100" cy="150" r="7" fill="#fff"/><text x="40" y="190" fill="#fff" font-size="10">explorador (VR)</text>
+          <text x="20" y="18" fill="var(--muted)" font-size="10">sem mapa: só som, Visor Zeta e a voz do operador</text>
+        </svg>
+      </div>
+      <div class="sim">
+        <h3>Teste: a IA mexendo no labirinto</h3>
+        <div class="row">
+          <button class="play" id="exp-cut" style="--c: var(--ameaca)">✂ Cortar o caminho</button>
+          <button class="play" id="exp-super" style="--c: var(--ameaca)">◇ Nova superposição</button>
+        </div>
+        <div class="extra">O corte, a jaula e o colapso tocam o zumbido grave. Quando a IA começa a fechar paredes em superposição, toca o som de paredes fechando (no máximo 1 vez a cada 8 s).</div>
+      </div>
+    </div>
+    <div class="list" data-list="explorador"></div>
+  </section>
+
+  <!-- OPERADOR -->
+  <section class="view" id="view-operador">
+    <div>
+      <div class="stage">
+        <svg viewBox="0 0 400 300" aria-label="Sala do operador com o corredor atrás">
+          <rect x="0" y="0" width="400" height="300" fill="#2b2616"/>
+          <rect x="30" y="150" width="340" height="120" fill="#3a3524" stroke="#6b6040"/>
+          <text x="40" y="168" fill="var(--muted)" font-size="10">sala do operador</text>
+          <rect x="30" y="40" width="340" height="50" fill="var(--carpet)"/>
+          <text x="40" y="34" fill="var(--muted)" font-size="10">corredor</text>
+          <rect x="300" y="90" width="50" height="60" fill="#3a3524"/>
+          <rect id="op-door" x="300" y="140" width="50" height="10" fill="#7a7a7a"/>
+          <text x="300" y="134" fill="#bbb" font-size="9">porta de ferro</text>
+          <rect x="70" y="220" width="70" height="30" fill="#4a5a4a"/><text x="72" y="262" fill="var(--muted)" font-size="9">computador</text>
+          <circle cx="200" cy="215" r="7" fill="#fff"/><text x="212" y="219" fill="#fff" font-size="10">operador</text>
+          <g id="op-monster" opacity="0"><circle cx="40" cy="65" r="9" fill="#e8e0c0" stroke="#000"/><path d="M34 64 q6 6 12 0" stroke="#000" fill="none" stroke-width="2"/></g>
+        </svg>
+      </div>
+      <div class="sim">
+        <h3>Teste: o partygoer no corredor</h3>
+        <div class="row">
+          <button class="play" id="op-send" style="--c: var(--ameaca)">▶ Mandar o partygoer</button>
+          <button class="play" id="op-door-btn" style="--c: var(--evento)">Fechar a porta</button>
+        </div>
+        <div class="meter"><i id="op-meter"></i></div>
+        <div class="extra" id="op-status">Os gritos crescem de 0,6 a 1,0 enquanto ele anda (1,1 m/s). Porta fechada abafa para 60%. Com a porta fechada quando ele chega, ele esmurra 3 vezes, uma a cada 2,6 s.</div>
+      </div>
+    </div>
+    <div class="list" data-list="operador"></div>
+  </section>
+</main>
+
+<div class="legend">
+  <span><i style="background:var(--loop)"></i>loop / voz</span>
+  <span><i style="background:var(--musica)"></i>música</span>
+  <span><i style="background:var(--ameaca)"></i>ameaça</span>
+  <span><i style="background:var(--evento)"></i>evento curto</span>
+</div>
+<p class="warn" id="warn" hidden>Não consegui carregar os arquivos de som. Esta página precisa estar no site publicado (os sons vêm de <code>assets/audio/</code> do jogo).</p>
+
+<script>
+(function () {
+  // Os sons vêm da pasta do jogo. No site publicado as docs ficam em <base>/docs/,
+  // e o jogo em <base>/. Dá para trocar com ?base=.../assets/
+  function assetBase() {
+    const q = new URLSearchParams(location.search).get('base');
+    if (q) return q;
+    const p = location.pathname;
+    const i = p.indexOf('/docs/');
+    return (i >= 0 ? p.slice(0, i) : '') + '/assets/';
+  }
+  const AUDIO = assetBase() + 'audio/';
+  const C = { loop: 'var(--loop)', musica: 'var(--musica)', ameaca: 'var(--ameaca)', evento: 'var(--evento)' };
+
+  // Sons por visão, na ordem do slide do mapa sonoro. vol = volume usado no código.
+  const DATA = {
+    solo: [
+      { n: 1, t: 'Ambiência em loop nos andares 1 a 5', c: 'loop', x: 300, y: 40, sounds: [{ f: 'operator-ambience.mp3', vol: 0.4, loop: true }], src: 'phase-zero.js' },
+      { n: 2, t: 'Música própria nos andares 6 a 10', c: 'musica', x: 360, y: 150, sounds: [{ f: 'solo-floors-6-10.mp3', vol: 0.5, loop: true }], src: 'phase-zero.js' },
+      { n: 3, t: 'Entidade: grito que cresce a menos de ~7 m', c: 'ameaca', x: 140, y: 120, sounds: [{ f: 'partygoer-approach.mp3', vol: 1, loop: true }], src: 'phase-zero.js · use o teste ao lado' },
+      { n: 4, t: 'Zumbido grave: um trecho longe mudou', c: 'ameaca', x: 290, y: 120, synth: 'hum', src: 'maze-decoherence.js (Web Audio, 55/82,5/110,6 Hz)' },
+      { n: 5, t: 'Porta abrindo · Água de Amêndoa', c: 'evento', x: 330, y: 262, sounds: [{ f: 'door-opening.mp3', vol: 0.7 }, { f: 'almond-pickup.mp3', vol: 0.8, at: 1600 }, { f: 'almond-gulp.mp3', vol: 0.9, at: 2400 }], src: 'door-proximity.js · hand-gestures.js · phase-zero.js' },
+      { n: 6, t: 'Sanidade zerada: jumpscare do smiler', c: 'ameaca', x: 40, y: 260, sounds: [{ f: 'sanity-jumpscare.mp3', vol: 1 }], src: 'phase-zero.js' },
+    ],
+    explorador: [
+      { n: 1, t: 'Ambiência própria do explorador, em loop', c: 'loop', x: 330, y: 150, sounds: [{ f: 'explorer-ambience.mp3', vol: 0.45, loop: true }], src: 'coop-explorer.js' },
+      { n: 2, t: 'Paredes fechando: IA em superposição', c: 'ameaca', x: 200, y: 100, sounds: [{ f: 'walls-closing.mp3', vol: 0.8 }], src: 'coop-explorer.js' },
+      { n: 3, t: 'Zumbido no corte, na jaula e no colapso', c: 'ameaca', x: 260, y: 225, synth: 'hum', src: 'maze-decoherence.js' },
+      { n: 4, t: 'Voz do operador, o tempo todo', c: 'loop', x: 60, y: 110, voice: true, src: 'WebRTC: voz direto entre os aparelhos' },
+      { n: 5, t: 'Porta abrindo · pegar o Visor Zeta', c: 'evento', x: 330, y: 230, sounds: [{ f: 'door-opening.mp3', vol: 0.7 }, { f: 'gear-pickup.mp3', vol: 0.9, at: 1600 }], src: 'door-proximity.js · hand-gestures.js' },
+      { n: 6, t: 'Sanidade zerada: o mesmo jumpscare', c: 'ameaca', x: 140, y: 260, sounds: [{ f: 'sanity-jumpscare.mp3', vol: 1 }], src: 'phase-zero.js' },
+    ],
+    operador: [
+      { n: 1, t: 'Ambiência da sala do operador, em loop', c: 'loop', x: 340, y: 250, sounds: [{ f: 'operator-ambience.mp3', vol: 0.4, loop: true }], src: 'operator-corridor.js' },
+      { n: 2, t: 'Partygoer: gritos que crescem pelo corredor', c: 'ameaca', x: 160, y: 65, sounds: [{ f: 'partygoer-approach.mp3', vol: 0.6, loop: true }], src: 'operator-corridor.js · use o teste ao lado' },
+      { n: 3, t: 'Porta de ferro: uma batida ao fechar', c: 'evento', x: 275, y: 145, sounds: [{ f: 'door-bang.mp3', vol: 0.8 }], src: 'operator-corridor.js' },
+      { n: 4, t: 'Pancadas com eco com ele na porta', c: 'ameaca', x: 365, y: 110, sounds: [{ f: 'door-bang-echo.mp3', vol: 0.95 }], src: 'operator-corridor.js (3 vezes, a cada 2,6 s)' },
+      { n: 5, t: 'Voz do explorador, o tempo todo', c: 'loop', x: 200, y: 185, voice: true, src: 'WebRTC: voz direto entre os aparelhos' },
+      { n: 6, t: 'Clique no computador do lobby', c: 'evento', x: 105, y: 205, sounds: [{ f: 'computer-click.mp3', vol: 1 }], src: 'lobby-computer.js' },
+    ],
+  };
+
+  const EXTRA = {
+    solo: 'Também no solo: no lobby, pegar Q-LINK, QPS ou Visor Zeta (gear-pickup) e clicar no computador (computer-click); no final da campanha, a música looking for leviathans (solo-ending).',
+  };
+
+  // ---------- Reprodução ----------
+  const audios = new Map();
+  let failed = false;
+  function audio(file) {
+    if (!audios.has(file)) {
+      const a = new Audio(AUDIO + file);
+      a.preload = 'none';
+      a.addEventListener('error', () => { if (!failed) { failed = true; document.getElementById('warn').hidden = false; } });
+      audios.set(file, a);
+    }
+    return audios.get(file);
+  }
+  let ctx = null;
+  function hum() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ctx = ctx || new AC();
+    if (ctx.state === 'suspended') ctx.resume();
+    const start = ctx.currentTime;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(0.12, start + 0.35);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 1.8);
+    gain.connect(ctx.destination);
+    [55, 82.5, 110.6].forEach((frequency, index) => {
+      const o = ctx.createOscillator();
+      o.type = index === 0 ? 'sawtooth' : 'sine';
+      o.frequency.setValueAtTime(frequency, start);
+      o.frequency.linearRampToValueAtTime(frequency * 0.94, start + 1.8);
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 320;
+      o.connect(filter).connect(gain);
+      o.start(start);
+      o.stop(start + 1.9);
+    });
+  }
+
+  let current = null; // { item, els, timers }
+  function stopCurrent() {
+    if (!current) return;
+    current.timers.forEach(clearTimeout);
+    (current.item.sounds || []).forEach((s) => { const a = audio(s.f); a.pause(); a.loop = false; });
+    current.els.forEach((el) => el.classList.remove('playing'));
+    current.btn.textContent = '▶ Ouvir';
+    current = null;
+  }
+  function play(view, item) {
+    const was = current && current.item === item;
+    stopCurrent();
+    stopSims();
+    if (was) return;
+    const els = [...document.querySelectorAll(`[data-key="${view}-${item.n}"]`)];
+    const btn = document.querySelector(`button[data-key="${view}-${item.n}"]`);
+    const timers = [];
+    current = { item, els, btn, timers };
+    els.forEach((el) => el.classList.add('playing'));
+    let longest = 0;
+    if (item.synth === 'hum') { hum(); longest = 1900; }
+    (item.sounds || []).forEach((s) => {
+      timers.push(setTimeout(() => {
+        const a = audio(s.f);
+        a.loop = !!s.loop;
+        a.volume = s.vol;
+        a.currentTime = 0;
+        a.play().catch(() => {});
+        if (!s.loop) a.onended = () => { if (current && current.item === item && s === item.sounds[item.sounds.length - 1]) stopCurrent(); };
+      }, s.at || 0));
+    });
+    if (item.sounds && item.sounds.some((s) => s.loop)) btn.textContent = '■ Parar';
+    else if (longest) timers.push(setTimeout(stopCurrent, longest));
+    else btn.textContent = '■ Parar';
+  }
+
+  // ---------- Montagem ----------
+  Object.entries(DATA).forEach(([view, items]) => {
+    const list = document.querySelector(`[data-list="${view}"]`);
+    const svg = document.querySelector(`#view-${view} svg`);
+    items.forEach((item) => {
+      const key = `${view}-${item.n}`;
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.dataset.key = key;
+      card.style.setProperty('--c', C[item.c]);
+      const files = item.voice ? 'voz ao vivo (WebRTC)' : item.synth ? 'sintetizado no navegador' : item.sounds.map((s) => s.f).join(' · ');
+      card.innerHTML = `<div class="num">${item.n}</div><div><b>${item.t}</b><span><code>${files}</code><br>${item.src}</span></div>`;
+      const btn = document.createElement('button');
+      btn.className = 'play';
+      btn.dataset.key = key;
+      if (item.voice) { btn.textContent = '🎙 ao vivo'; btn.disabled = true; btn.title = 'A voz passa direto entre os dois aparelhos, sem arquivo de som'; }
+      else { btn.textContent = '▶ Ouvir'; btn.onclick = () => play(view, item); }
+      card.appendChild(btn);
+      list.appendChild(card);
+
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.setAttribute('class', 'hot');
+      g.dataset.key = key;
+      g.innerHTML = `<circle class="ring" cx="${item.x}" cy="${item.y}" r="12" stroke="${C[item.c]}"/><circle cx="${item.x}" cy="${item.y}" r="11" fill="${C[item.c]}" stroke="#12100b" stroke-width="2"/><text x="${item.x}" y="${item.y + 4}" text-anchor="middle">${item.n}</text>`;
+      if (!item.voice) g.onclick = () => play(view, item);
+      svg.appendChild(g);
+    });
+    if (EXTRA[view]) {
+      const p = document.createElement('div');
+      p.className = 'extra';
+      p.textContent = EXTRA[view];
+      list.appendChild(p);
+    }
+  });
+
+  document.querySelectorAll('.tab').forEach((tab) => {
+    tab.onclick = () => {
+      stopCurrent();
+      stopSims();
+      document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
+      document.querySelectorAll('.view').forEach((v) => v.classList.toggle('on', v.id === `view-${tab.dataset.view}`));
+    };
+  });
+
+  // ---------- Teste do solo: entidade chegando ----------
+  const MONSTER_NEAR_CELLS = 6.5;
+  const range = document.getElementById('solo-dist');
+  const nearBtn = document.getElementById('solo-near-btn');
+  let nearOn = false;
+  function soloVolume(d) {
+    if (d >= MONSTER_NEAR_CELLS) return 0;
+    const t = 1 - d / MONSTER_NEAR_CELLS;
+    return Math.min(1, 0.15 + 0.85 * t * t);
+  }
+  function updateSolo() {
+    const d = Number(range.value);
+    document.getElementById('solo-dist-label').textContent = d.toFixed(1).replace('.', ',') + ' m';
+    const v = soloVolume(d);
+    document.getElementById('solo-meter').style.width = (nearOn ? v * 100 : 0) + '%';
+    const ent = document.querySelector('#solo-entity circle');
+    ent.setAttribute('cx', 60 + d * 10); ent.setAttribute('cy', 40 + d * 15);
+    const a = audio('partygoer-approach.mp3');
+    if (!nearOn) return;
+    if (v > 0) { a.volume = v; if (a.paused) a.play().catch(() => {}); } else a.pause();
+  }
+  range.oninput = updateSolo;
+  nearBtn.onclick = () => {
+    const turnOn = !nearOn;
+    stopCurrent(); stopSims();
+    if (!turnOn) return;
+    nearOn = true;
+    nearBtn.textContent = '■ Desligar';
+    audio('partygoer-approach.mp3').loop = true;
+    updateSolo();
+  };
+
+  // ---------- Teste do explorador ----------
+  let lastWalls = -1e9;
+  document.getElementById('exp-cut').onclick = () => hum();
+  document.getElementById('exp-super').onclick = () => {
+    hum();
+    const now = performance.now();
+    if (now - lastWalls < 8000) return;
+    lastWalls = now;
+    const a = audio('walls-closing.mp3'); a.loop = false; a.volume = 0.8; a.currentTime = 0; a.play().catch(() => {});
+  };
+
+  // ---------- Teste do operador: partygoer no corredor ----------
+  const PATH = 12; // metros, só para a simulação
+  const SPEED = 1.1;
+  let opTimer = null, opPound = [], opS = 0, doorClosed = false;
+  const monster = document.getElementById('op-monster');
+  const opStatus = document.getElementById('op-status');
+  const opInfo = opStatus.textContent;
+  const sendBtn = document.getElementById('op-send');
+  const doorBtn = document.getElementById('op-door-btn');
+  function setDoor(closed) {
+    doorClosed = closed;
+    document.getElementById('op-door').setAttribute('fill', closed ? '#bdbdbd' : '#7a7a7a');
+    document.getElementById('op-door').setAttribute('y', closed ? 140 : 90);
+    doorBtn.textContent = closed ? 'Abrir a porta' : 'Fechar a porta';
+  }
+  doorBtn.onclick = () => {
+    setDoor(!doorClosed);
+    if (doorClosed) setTimeout(() => { if (doorClosed) { const a = audio('door-bang.mp3'); a.loop = false; a.volume = 0.8; a.currentTime = 0; a.play().catch(() => {}); } }, 810);
+  };
+  function stopOperator() {
+    clearInterval(opTimer); opTimer = null;
+    opPound.forEach(clearTimeout); opPound = [];
+    const a = audio('partygoer-approach.mp3'); a.pause();
+    monster.setAttribute('opacity', 0);
+    document.getElementById('op-meter').style.width = '0%';
+    sendBtn.textContent = '▶ Mandar o partygoer';
+  }
+  sendBtn.onclick = () => {
+    const running = !!opTimer || opPound.length;
+    stopCurrent(); stopSims();
+    if (running) { opStatus.textContent = opInfo; return; }
+    opS = 0;
+    monster.setAttribute('opacity', 1);
+    sendBtn.textContent = '■ Parar';
+    const a = audio('partygoer-approach.mp3'); a.loop = true; a.currentTime = 0; a.play().catch(() => {});
+    opStatus.textContent = 'Ele está vindo pelo corredor…';
+    opTimer = setInterval(() => {
+      opS = Math.min(PATH, opS + SPEED * 0.1);
+      const t = opS / PATH;
+      const v = Math.min(1, (0.6 + 0.4 * t) * (doorClosed ? 0.6 : 1));
+      a.volume = v;
+      document.getElementById('op-meter').style.width = v * 100 + '%';
+      monster.setAttribute('transform', `translate(${t * 285} 0)`);
+      if (opS >= PATH) {
+        clearInterval(opTimer); opTimer = null; a.pause();
+        if (doorClosed) {
+          opStatus.textContent = 'Porta fechada: ele esmurra a porta.';
+          for (let i = 0; i < 3; i += 1) {
+            opPound.push(setTimeout(() => { const p = audio('door-bang-echo.mp3'); p.loop = false; p.volume = 0.95; p.currentTime = 0; p.play().catch(() => {}); }, i * 2600));
+          }
+          opPound.push(setTimeout(() => { stopOperator(); opStatus.textContent = 'Ele foi embora. Por enquanto.'; }, 3 * 2600 + 1500));
+        } else {
+          opStatus.textContent = 'A porta estava aberta quando ele chegou. Na próxima, feche antes!';
+          setTimeout(stopOperator, 1500);
+        }
+      }
+    }, 100);
+  };
+
+  function stopSims() {
+    if (nearOn) { nearOn = false; nearBtn.textContent = '▶ Ligar'; audio('partygoer-approach.mp3').pause(); document.getElementById('solo-meter').style.width = '0%'; }
+    if (opTimer || opPound.length) stopOperator();
+  }
+  updateSolo();
+})();
+</script>
+</body>
+</html>

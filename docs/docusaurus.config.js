@@ -9,7 +9,7 @@ const baseUrl = process.env.DOCS_BASE_URL || '/';
 
 /** @type {import('@docusaurus/types').Config} */
 const config = {
-  title: 'Quantum Backrooms VR',
+  title: 'Monachopsis',
   tagline: 'Entregas semanais e devlog do projeto',
   favicon: 'img/favicon.svg',
 
@@ -49,7 +49,7 @@ const config = {
           path: 'devlog',
           routeBasePath: 'devlog',
           blogTitle: 'Devlog',
-          blogDescription: 'Diário de desenvolvimento do Quantum Backrooms VR',
+          blogDescription: 'Diário de desenvolvimento do Monachopsis',
           blogSidebarTitle: 'Todas as entradas',
           blogSidebarCount: 'ALL',
           postsPerPage: 10,
@@ -72,9 +72,9 @@ const config = {
         respectPrefersColorScheme: true,
       },
       navbar: {
-        title: 'Quantum Backrooms VR',
+        title: 'Monachopsis',
         logo: {
-          alt: 'Quantum Backrooms VR',
+          alt: 'Monachopsis',
           src: 'img/favicon.svg',
         },
         items: [
@@ -98,7 +98,7 @@ const config = {
       },
       footer: {
         style: 'dark',
-        copyright: `Quantum Backrooms VR · OP03 Experiências Imersivas · ${new Date().getFullYear()}`,
+        copyright: `Monachopsis · OP03 Experiências Imersivas · ${new Date().getFullYear()}`,
       },
       prism: {
         theme: prismThemes.github,

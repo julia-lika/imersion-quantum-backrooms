@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monachopsis · Assets 3D e licenças</title>
+<style>
+  :root { --bg: #12100b; --panel: #1c1912; --line: #3a3424; --text: #efe6c8; --muted: #a99f7f; --yellow: #e0b400; --ok: #68d391; --ref: #b794f4; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; display: grid; grid-template-columns: 300px 1fr; height: 100vh; }
+  @media (max-width: 760px) { body { grid-template-columns: 1fr; grid-template-rows: 45vh 55vh; } aside { order: 2; } }
+  aside { border-right: 1px solid var(--line); overflow-y: auto; padding: 14px 12px; }
+  aside h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 14px 4px 6px; }
+  aside h2:first-child { margin-top: 0; }
+  aside h2 a { color: var(--yellow); }
+  .item { display: grid; grid-template-columns: 44px 1fr; gap: 8px; align-items: center; width: 100%; text-align: left; background: transparent; border: 1px solid transparent; color: var(--text); padding: 5px; border-radius: 8px; cursor: pointer; font: inherit; }
+  .item:hover { background: var(--panel); }
+  .item[aria-current="true"] { background: #2a2519; border-color: #5a5034; }
+  .item img, .item .ph { width: 44px; height: 44px; border-radius: 6px; object-fit: cover; background: #2a2519; display: grid; place-items: center; color: var(--muted); font-size: 18px; }
+  .item b { display: block; font-size: 13px; font-weight: 600; }
+  .item small { color: var(--muted); font-size: 11.5px; }
+  .tag { display: inline-block; font-size: 10.5px; padding: 0 6px; border-radius: 9px; border: 1px solid currentColor; margin-left: 2px; }
+  .tag.ok { color: var(--ok); } .tag.ref { color: var(--ref); }
+  section { position: relative; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #info { position: absolute; left: 14px; bottom: 14px; max-width: min(460px, calc(100% - 28px)); background: rgba(18,16,11,.88); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; backdrop-filter: blur(4px); }
+  #info h1 { font-size: 17px; margin: 0 0 2px; }
+  #info .by { color: var(--muted); margin-bottom: 8px; }
+  #info a { color: var(--yellow); }
+  #info dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 0; font-size: 13px; }
+  #info dt { color: var(--muted); }
+  #info dd { margin: 0; }
+  #info .ref { margin-top: 8px; display: flex; gap: 10px; align-items: center; font-size: 12.5px; color: var(--muted); }
+  #info .ref img { width: 96px; border-radius: 6px; border: 1px solid var(--line); }
+  #status { position: absolute; top: 14px; left: 14px; color: var(--muted); font-size: 12.5px; }
+  #help { position: absolute; top: 14px; right: 14px; color: var(--muted); font-size: 12px; text-align: right; }
+  #toggle { position: absolute; top: 38px; right: 14px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font: inherit; font-size: 12px; cursor: pointer; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<aside id="list"></aside>
+<section id="stage">
+  <div id="status">Carregando…</div>
+  <div id="help">arraste para girar · roda para zoom</div>
+  <button id="toggle">⏸ girar</button>
+  <div id="info"></div>
+</section>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+
+// Os modelos vêm da pasta do jogo. No site publicado as docs ficam em <base>/docs/
+// e o jogo em <base>/. Dá para trocar com ?base=.../assets/
+function assetBase() {
+  const q = new URLSearchParams(location.search).get('base');
+  if (q) return q;
+  const p = location.pathname;
+  const i = p.indexOf('/docs/');
+  return (i >= 0 ? p.slice(0, i) : '') + '/assets/';
+}
+const MODELS = assetBase() + 'models/';
+
+const CC_BY = { name: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/' };
+const CC_BY_NC = { name: 'CC BY-NC 4.0', url: 'https://creativecommons.org/licenses/by-nc/4.0/' };
+const CC0 = { name: 'CC0 1.0', url: 'https://creativecommons.org/publicdomain/zero/1.0/' };
+const STANDARD = { name: 'Standard (Sketchfab Store, pago)', url: 'https://sketchfab.com/licenses' };
+const NONE = { name: 'Sem licença de uso (só visualização)', url: null };
+const thumb = (uid, path) => `https://media.sketchfab.com/models/${uid}/thumbnails/${path}.jpeg`;
+const sf = (slug) => `https://sketchfab.com/3d-models/${slug}`;
+
+// Licenças conferidas na página de cada modelo no Sketchfab em 04/12/2026.
+// "usado": o próprio modelo está no jogo. "referência": serviu de referência visual,
+// e o jogo usa outro arquivo (indicado em "no jogo").
+const COLLECTION = [
+  { id: 'spray', name: 'low poly blank spray can', author: 'joaquimbonazza', authorUrl: 'https://sketchfab.com/joaquimbonazza', license: CC_BY, page: sf('low-poly-blank-spray-can-1e236a02ccb1463da7e17265351e242f'), thumb: thumb('1e236a02ccb1463da7e17265351e242f', '4b554c5915c04160b90142e5d22fd814/25bbc4791ac64f739fa1ddc7904e7831'),
+    status: 'ref', files: ['smiler-repellent.glb'], game: 'Lata do Repelente de Sorrisos (Smiler Repellent), modelada para o projeto em three.js', where: 'Duo: última fase e final no corredor do operador' },
+  { id: 'button', name: 'Retro Style Button', author: 'Matthew Grant Johnson', authorUrl: 'https://sketchfab.com/MatthewGrantJohnson', license: CC_BY, page: sf('retro-style-button-b30938a876a34b39917f83bb83a2db42'), thumb: thumb('b30938a876a34b39917f83bb83a2db42', 'd5354e57c9154ab7929d96aa0c158691/0bce63c6cb124f33b7cca6535ca24d97'),
+    status: 'ok', files: ['retro-button.glb'], game: 'Botões da porta e da luz do corredor', where: 'Duo: sala do operador' },
+  { id: 'doorframe', name: 'fnaf 3 windows from and door of help wanted', author: 'manielp68', authorUrl: 'https://sketchfab.com/manielp68', license: CC_BY, page: sf('fnaf-3-windows-from-and-door-of-help-wanted-700cd729195944d6b643659e3c4d963f'), thumb: thumb('700cd729195944d6b643659e3c4d963f', '1e4af39898f44c85a986f27d509ca104/3e53095f78594dedb1d1bbcea861f490'),
+    status: 'ok', files: ['operator-doorframe.glb'], game: 'Batente da porta de ferro (as janelas ficam escondidas no código)', where: 'Duo: sala do operador' },
+  { id: 'gear', name: 'Quantum Gear aka God solver', author: 'flaviofeshu', authorUrl: 'https://sketchfab.com/flaviofeshu', license: NONE, page: sf('quantum-gear-aka-god-solver-09ed4ddc8b824760bdb19f4f694e7e14'), thumb: thumb('09ed4ddc8b824760bdb19f4f694e7e14', 'db57ee63f3184ecc87eb839e693ed518/1aec9376c09d44b29f176e1cf834b198'),
+    status: 'ref', files: ['chip-qps.glb'], game: 'Chip QPS, modelado para o projeto em three.js', where: 'Lobby e andares (solo e explorador)' },
+  { id: 'garmin', name: 'Garmin Foretrex 401 wrist GPS', author: 'SpatialNeglect', authorUrl: 'https://sketchfab.com/jeandiz', license: CC_BY_NC, page: sf('garmin-foretrex-401-wrist-gps-50eb97832f134a1a801cfa78f2d28292'), thumb: thumb('50eb97832f134a1a801cfa78f2d28292', '82fa0db495ca4623a865a384337576ac/fd8d3fd96f4744ef8b4eb90b97b0a894'),
+    status: 'ref', files: ['relogio-qlink.glb'], game: 'Relógio Q-LINK, modelado para o projeto em three.js', where: 'Pulso esquerdo (solo e explorador)' },
+  { id: 'glasses', name: 'Futuristic Cyberpunk Sci-fi Glasses', author: 'Nima', authorUrl: 'https://sketchfab.com/h3ydari96', license: STANDARD, page: sf('futuristic-cyberpunk-sci-fi-glasses-27a73a1dbd7f47109e95f3005fa2eb51'), thumb: thumb('27a73a1dbd7f47109e95f3005fa2eb51', '8b061030f7fd4e89ba0d8b7aee0a99d3/726de312ebe045fe9183a6fedd3ed990'),
+    status: 'ref', files: ['oculos-zeta.glb'], game: 'Visor Zeta, modelado para o projeto em three.js', where: 'Lobby e andares (solo e explorador)' },
+  { id: 'hazmat-ref', name: 'Woman in Hazmat Suit 1 - Rigged', author: 'nicepictures', authorUrl: 'https://sketchfab.com/nicepictures', license: STANDARD, page: sf('woman-in-hazmat-suit-1-rigged-56b668e5036641ada45c502f222f5fb5'), thumb: thumb('56b668e5036641ada45c502f222f5fb5', '48b358a973894db18f4b0613cfca0faa/b012648242f7412d8f50eee5e0b3ae4f'),
+    status: 'ref', files: ['hazmat-agent.glb'], game: '“Backrooms Rigged Hazmat”, de Loco (CC BY 4.0)', where: 'Duo: skin dos dois agentes na sala do operador' },
+  { id: 'dead-hazmat', name: 'Dead Hazmat Female', author: 'OHR3D', authorUrl: 'https://sketchfab.com/ohrtg', license: CC_BY, page: sf('dead-hazmat-female-2e879c914d6b4e15a05f8496977854fd'), thumb: thumb('2e879c914d6b4e15a05f8496977854fd', 'd1d086435abd48688848e1fb13948303/e241d6f22d584eb884f2c6ca188b2396'),
+    status: 'ok', files: ['dead-hazmat-agent.glb'], game: 'A agente desaparecida, encontrada no andar 5 (materiais convertidos e texturas reduzidas)', where: 'Solo: andar 5' },
+  { id: 'almond-ref', name: 'Almond Water', author: 'Pawyderg', authorUrl: 'https://sketchfab.com/Philfox4578', license: NONE, page: sf('almond-water-26c81fa62ef5481bac5d2484f3adccf2'), thumb: thumb('26c81fa62ef5481bac5d2484f3adccf2', 'e078e19092074fbc80334df7b6e52370/0bafb1047f09495aa5862b62a9133798'),
+    status: 'ref', files: ['almond-water.glb'], game: '“Almond Water [Backrooms]”, de CrZ (CC BY 4.0)', where: 'Todas as visões' },
+];
+
+const OTHERS = [
+  { id: 'almond', name: 'Almond Water [Backrooms]', author: 'CrZ', authorUrl: 'https://sketchfab.com/CrZZ', license: CC_BY, page: sf('almond-water-backrooms-c63de5037da941da9c8a636c7a25a73b'), status: 'ok', files: ['almond-water.glb'], game: 'Garrafa de Água de Amêndoa (rótulo reduzido para 1024 px)', where: 'Todas as visões' },
+  { id: 'hazmat', name: 'Backrooms Rigged Hazmat', author: 'Loco', authorUrl: 'https://sketchfab.com/Loco420', license: CC_BY, page: sf('backrooms-rigged-hazmat-64d0069ed0cc420d8b3158ab8a3e6405'), status: 'ok', files: ['hazmat-agent.glb'], game: 'Skin dos agentes, com animação de andar', where: 'Duo: sala do operador' },
+  { id: 'partygoer', name: 'Partygoer from Backrooms (Updated)', author: 'FilinMinv', authorUrl: 'https://sketchfab.com/FilinMinv', license: CC_BY, page: sf('partygoer-from-backrooms-updated-472b932845a447a788712a81305526c6'), status: 'ok', files: ['partygoer.glb'], game: 'A criatura do corredor e o bando do final', where: 'Duo: corredor do operador' },
+  { id: 'bacteria', name: 'Bacteria (Backrooms)', author: 'peter.griffin', authorUrl: 'https://sketchfab.com/peter.griffin', license: CC_BY, page: sf('bacteria-backrooms-e4bf372871f343359a6c23a72639d983'), status: 'ok', files: ['bacteria-backrooms.glb'], game: 'A entidade que persegue (e a da TV do lobby)', where: 'Solo: andares e lobby' },
+  { id: 'furniture', name: 'furniture pack', author: 'the soppy prisma models', authorUrl: 'https://sketchfab.com/zaidluigi64', license: CC_BY, page: sf('furniture-pack-497aaaef39ff470f8438aadf6369c149'), status: 'ok', files: ['furniture-pack.glb'], game: 'Sofá, poltrona, mesa, cadeiras e terminal CRT', where: 'Lobby (fase 0)' },
+  { id: 'psx', name: 'PSX Liminal Kit Free', author: 'heyheythere', authorUrl: 'https://heyheythere.itch.io', license: CC_BY, page: 'https://heyheythere.itch.io/psx-liminal-kit', status: 'ok', files: ['door-yellow.glb', 'psx-exit-sign.glb', 'psx-vent.glb', 'psx-door-nowhere.glb'], game: 'Porta amarela da fase, placa de saída, ventilação e porta para lugar nenhum', where: 'Andares (solo e explorador)' },
+  { id: 'vol2', name: 'Game Ready Backrooms Asset Pack Vol. 2', author: 'Oxygen', authorUrl: 'https://oxygen3d.itch.io', license: CC0, page: 'https://oxygen3d.itch.io/game-ready-backrooms-asset-pack-vol-2', status: 'ok', files: ['backrooms-vol2.glb'], game: 'Props dos andares (atlas reduzido para 1024 px)', where: 'Andares' },
+  { id: 'poolrooms', name: 'Backrooms Level 37 Poolrooms', author: 'Cenji', authorUrl: null, license: { name: 'Licença do Cenji (uso pessoal e comercial, sem revender o pack)', url: null }, page: null, status: 'ok', files: ['poolrooms/PRP_08_TiledBench.glb', 'poolrooms/PRP_02_FloorDrain.glb', 'poolrooms/PRP_03_WallVent.glb', 'poolrooms/PRP_06_WallLight.glb'], game: 'Banco, ralo, ventilação e luminária das Poolrooms', where: 'Solo: segundo mapa' },
+  { id: 'water-monster', name: 'Monstro da água', author: 'fornecido pela Lika', authorUrl: null, license: { name: 'Fornecido pela autora do projeto', url: null }, page: null, status: 'ok', files: ['water-monster.glb'], game: 'Monstro das Poolrooms, simplificado para o Quest (60 mil triângulos)', where: 'Solo: Poolrooms' },
+];
+
+// ---------- Lista ----------
+const list = document.getElementById('list');
+function section(title, items) {
+  const h = document.createElement('h2');
+  h.innerHTML = title;
+  list.appendChild(h);
+  items.forEach((item) => {
+    const b = document.createElement('button');
+    b.className = 'item';
+    b.dataset.id = item.id;
+    const pic = item.thumb ? `<img src="${item.thumb}" alt="" loading="lazy">` : '<div class="ph">◆</div>';
+    const tag = item.status === 'ok' ? '<span class="tag ok">no jogo</span>' : '<span class="tag ref">referência</span>';
+    b.innerHTML = `${pic}<div><b>${item.name}</b><small>${item.author} · ${item.license.name.split(' (')[0]} ${tag}</small></div>`;
+    b.onclick = () => show(item);
+    list.appendChild(b);
+  });
+}
+section('Coleção <a href="https://sketchfab.com/likaozao/collections/quantum-backrooms-912c3073064f4fcab75dc08bab92a73f" target="_blank" rel="noopener">quantum backrooms</a> no Sketchfab', COLLECTION);
+section('Outros modelos usados no jogo', OTHERS);
+
+// ---------- Cena ----------
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a170f);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.add(new THREE.HemisphereLight(0xfff3c4, 0x2b2616, 0.8));
+const sun = new THREE.DirectionalLight(0xffffff, 1.4);
+sun.position.set(3, 5, 4);
+scene.add(sun);
+const grid = new THREE.GridHelper(4, 16, 0x5a5034, 0x2e2918);
+scene.add(grid);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 100);
+camera.position.set(1.6, 1.1, 2.2);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 1.2;
+controls.target.set(0, 0.5, 0);
+const toggle = document.getElementById('toggle');
+toggle.onclick = () => { controls.autoRotate = !controls.autoRotate; toggle.textContent = controls.autoRotate ? '⏸ girar' : '▶ girar'; };
+
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+const loader = new GLTFLoader();
+const cache = new Map();
+function load(file) {
+  if (!cache.has(file)) cache.set(file, loader.loadAsync(MODELS + file));
+  return cache.get(file);
+}
+
+let group = null, mixer = null, token = 0;
+const clock = new THREE.Clock();
+const status = document.getElementById('status');
+
+async function show(item) {
+  const my = ++token;
+  document.querySelectorAll('.item').forEach((b) => b.setAttribute('aria-current', String(b.dataset.id === item.id)));
+  renderInfo(item);
+  history.replaceState(null, '', '#' + item.id);
+  status.textContent = 'Carregando ' + item.files.join(', ') + '…';
+  let gltfs;
+  try {
+    gltfs = await Promise.all(item.files.map(load));
+  } catch (e) {
+    if (my === token) status.textContent = 'Não consegui carregar o modelo. Esta página precisa estar no site publicado (os modelos vêm de assets/models/ do jogo).';
+    return;
+  }
+  if (my !== token) return;
+  if (group) scene.remove(group);
+  mixer = null;
+  group = new THREE.Group();
+  // Cada arquivo é normalizado para caber num cubo de 1 m e posto lado a lado.
+  let x = 0;
+  gltfs.forEach((gltf, i) => {
+    const obj = cloneSkinned(gltf.scene);
+    const box = new THREE.Box3().setFromObject(obj);
+    const size = box.getSize(new THREE.Vector3());
+    const s = 1 / Math.max(size.x, size.y, size.z, 1e-6);
+    obj.scale.setScalar(s);
+    const b2 = new THREE.Box3().setFromObject(obj);
+    const c = b2.getCenter(new THREE.Vector3());
+    const w = b2.max.x - b2.min.x;
+    obj.position.set(-c.x + x + w / 2, -b2.min.y, -c.z);
+    x += w + 0.25;
+    group.add(obj);
+    if (i === 0 && gltf.animations.length) {
+      mixer = new THREE.AnimationMixer(obj);
+      const clip = gltf.animations.find((a) => /walk/i.test(a.name)) || gltf.animations[0];
+      mixer.clipAction(clip).play();
+    }
+  });
+  group.position.x = -(x - 0.25) / 2;
+  scene.add(group);
+  const box = new THREE.Box3().setFromObject(group);
+  const size = box.getSize(new THREE.Vector3());
+  const radius = Math.max(size.x, size.y, size.z);
+  controls.target.set(0, size.y / 2, 0);
+  camera.position.set(radius * 1.1, size.y / 2 + radius * 0.5, radius * 1.6);
+  grid.scale.setScalar(Math.max(1, radius / 2));
+  status.textContent = item.files.join(' · ');
+}
+
+function link(text, url) { return url ? `<a href="${url}" target="_blank" rel="noopener">${text}</a>` : text; }
+function renderInfo(item) {
+  const info = document.getElementById('info');
+  const isRef = item.status === 'ref';
+  info.innerHTML = `
+    <h1>${item.name}</h1>
+    <div class="by">por ${link(item.author, item.authorUrl)}${item.page ? ' · ' + link('ver a página original', item.page) : ''}</div>
+    <dl>
+      <dt>Licença</dt><dd>${link(item.license.name, item.license.url)}</dd>
+      <dt>${isRef ? 'Papel' : 'Uso'}</dt><dd>${isRef ? 'Referência visual. Este modelo não está no jogo.' : 'Usado no jogo.'}</dd>
+      <dt>No jogo</dt><dd>${item.game}</dd>
+      <dt>Onde</dt><dd>${item.where}</dd>
+    </dl>
+    ${isRef && item.thumb ? `<div class="ref"><img src="${item.thumb}" alt="Miniatura do modelo no Sketchfab"><span>À esquerda, a referência no Sketchfab. Na cena 3D, o modelo que o jogo usa.</span></div>` : ''}`;
+}
+
+renderer.setAnimationLoop(() => {
+  const dt = clock.getDelta();
+  if (mixer) mixer.update(dt);
+  controls.update();
+  renderer.render(scene, camera);
+});
+
+const all = [...COLLECTION, ...OTHERS];
+show(all.find((i) => i.id === location.hash.slice(1)) || COLLECTION[0]);
+</script>
+</body>
+</html>

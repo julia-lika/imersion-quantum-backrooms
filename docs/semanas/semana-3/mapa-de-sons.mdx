@@ -1,0 +1,47 @@
+---
+title: Mapa de sons
+sidebar_label: Mapa de sons
+sidebar_position: 2
+---
+
+import useBaseUrl from '@docusaurus/useBaseUrl';
+
+# Mapa de sons
+
+**A validação do mapa de sons foi feita.** O mapa mostra o que cada jogador ouve e onde, nas três visões do jogo: o solo, o explorador e o operador do duo.
+
+Cada som tem um papel. A ambiência em loop marca onde a pessoa está, a música marca a virada da campanha nos andares 6 a 10, os sons de ameaça avisam que algo está chegando ou mudando, e os eventos curtos confirmam uma ação, como abrir a porta ou pegar um equipamento. No duo, a voz entre os dois jogadores fica ligada o tempo todo, porque o explorador não tem mapa e depende do operador.
+
+## Mapa interativo
+
+Clique nos números para ouvir os sons reais do jogo, com o mesmo volume do código. Nos testes ao lado de cada mapa dá para aproximar a entidade, mandar o partygoer pelo corredor e fechar a porta de ferro.
+
+<iframe
+  src={useBaseUrl('/interativos/mapa-de-sons.html')}
+  title="Mapa de sons interativo"
+  style={{width: '100%', height: '760px', border: '1px solid #3a3424', borderRadius: '10px'}}
+  allow="autoplay"
+/>
+
+<p><a href={useBaseUrl('/interativos/mapa-de-sons.html')} target="_blank">Abrir o mapa de sons em tela cheia</a></p>
+
+## Os sons
+
+| Som | Arquivo | Onde toca | Crédito |
+| --- | --- | --- | --- |
+| Ambiência do operador | `operator-ambience.mp3` | Sala do operador; no solo, lobby e andares 1 a 5 | "backrooms ambience 2", godbi_3 |
+| Ambiência do explorador | `explorer-ambience.mp3` | Labirinto do explorador no duo | "whose is this creepy ambient sound", u_sw4m729ttd |
+| Trilha dos andares 6 a 10 | `solo-floors-6-10.mp3` | Solo, andares 6 a 10 | "voltage element", moodmode |
+| Música do final | `solo-ending.mp3` | Final da campanha solo | "looking for leviathans", arcaneaxolotl |
+| Grito da criatura | `partygoer-approach.mp3` | Partygoer no corredor do operador; entidade a menos de ~7 m no solo | "creature screams in the distance", distancingmyselffromthis |
+| Paredes fechando | `walls-closing.mp3` | Explorador, quando a IA começa a fechar paredes em superposição | "high tension retro monster sfx", kuzu420 |
+| Jumpscare do smiler | `sanity-jumpscare.mp3` | Sanidade zerada, no solo e no explorador | "backrooms smiler jumpscare", unr3al_backr00ms |
+| Porta abrindo | `door-opening.mp3` | Porta amarela da fase (solo e explorador) | "door opening", dragon-studio |
+| Batida da porta de ferro | `door-bang.mp3` | Operador fecha a porta | primeira batida de "door bang echo", tanweraman |
+| Pancadas com eco | `door-bang-echo.mp3` | Partygoer esmurrando a porta fechada | "door bang echo", tanweraman |
+| Pegar a Água de Amêndoa | `almond-pickup.mp3` | Todas as visões | "glass clink 7", floraphonic |
+| Beber a Água de Amêndoa | `almond-gulp.mp3` | Todas as visões | um gole de "gulping water", freesound_community |
+| Pegar equipamento | `gear-pickup.mp3` | QPS, Q-LINK e Visor Zeta | "pickup plastic object", freesound_community |
+| Clique do computador | `computer-click.mp3` | Computador do lobby | "computer mouse click", universfield |
+| Zumbido grave | sintetizado no navegador | Um trecho do labirinto mudou longe de você; corte, jaula e colapso no duo | feito no jogo (Web Audio) |
+| Voz | ao vivo, WebRTC | Duo, o tempo todo | os próprios jogadores |
